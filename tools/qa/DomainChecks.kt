@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage
 import java.lang.reflect.Proxy
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.DemoStore.Companion.ALLOCATED
 import vn.edu.buacombencon.DemoStore.Companion.CANCELLED
@@ -129,10 +130,17 @@ object DomainChecks {
             "completeRegistration updates incomplete flag")
         verify(assistedIncomplete.complete, "registration is marked complete")
         val duplicateCrossChannel = runCatching {
-            store.register("c2", "Người nhận trùng", "0907654321", "", mine = true, assisted = false)
+            store.register("c2", "  NGƯỜI NHẬN  HỖ TRỢ ", "+84 907-654-321", "", mine = false, assisted = true)
         }
         verify(duplicateCrossChannel.exceptionOrNull() is IllegalStateException,
-            "reject duplicate registration across self and assisted channels for same phone")
+            "reject duplicate registration for the same normalized name and phone")
+        val duplicateSelfAsAssisted = runCatching {
+            store.register("c2", "Người nhận mở lại", "0901234567", "", mine = false, assisted = true)
+        }
+        verify(duplicateSelfAsAssisted.exceptionOrNull() is IllegalStateException,
+            "reject duplicate registration across self and assisted channels")
+        val sharedPhone = store.register("c2", "Người nhận khác", "0907654321", "", mine = false, assisted = true)
+        verify(sharedPhone.status == PENDING, "allow a separate recipient with the same contact phone")
 
         // Plan 03 tests: Condition review, batch allocation, late review and waitlist reallocation
         val unreviewed = store.register("c2", "Người chờ xét 1", "0901112233", "", mine = false, assisted = true, complete = true)
@@ -170,6 +178,41 @@ object DomainChecks {
         verify(reallocated != null && reallocated.status == ALLOCATED, "first waitlisted applicant reallocated")
         verify(store.assigned("c2") == future.confirmed, "reallocation restores assigned count to full capacity")
         verify(store.reallocateMeal("c2") == null, "cannot reallocate when capacity is already full")
+
+        val reopened = DemoStore(context)
+        verify(reopened.registration(incompleteReview.id)?.complete == false,
+            "incomplete assisted registration remains incomplete after restart")
+        verify(reopened.registration(lateApplicant.id)?.reviewed == true && reopened.campaign("c2").allocated,
+            "review and first allocation remain recorded after restart")
+        verify(reopened.campaign("c_test").volunteers.contains("volunteer_custom_id"),
+            "campaign volunteer assignment survives restart")
+
+        val third = reopened.campaign("c3")
+        third.confirmed = 1
+        val laterCompletion = reopened.register("c3", "Đủ thông tin sau", "0904532101", "", false, true, false)
+        val earlierCompletion = reopened.register("c3", "Đủ thông tin trước", "0904532102", "", true, false)
+        reopened.completeRegistration(laterCompletion.id, "")
+        reopened.review(laterCompletion, true)
+        reopened.review(earlierCompletion, true)
+        val reordered = DemoStore(context)
+        reordered.allocateCampaign("c3")
+        verify(reordered.registration(earlierCompletion.id)?.status == ALLOCATED &&
+            reordered.registration(laterCompletion.id)?.status == WAITING,
+            "allocate by information completion order after restart")
+
+        val legacyState = JSONObject(values.getValue("state") as String)
+        val legacyCampaigns = legacyState.getJSONArray("campaigns")
+        for (index in 0 until legacyCampaigns.length()) {
+            legacyCampaigns.getJSONObject(index).remove("allocated")
+        }
+        val legacyRegistrations = legacyState.getJSONArray("registrations")
+        for (index in 0 until legacyRegistrations.length()) {
+            legacyRegistrations.getJSONObject(index).remove("reviewed")
+        }
+        values["state"] = legacyState.toString()
+        val fromLegacy = DemoStore(context)
+        verify(fromLegacy.campaign("c1").allocated && fromLegacy.registration("R0032")?.reviewed == true,
+            "preserve already allocated campaigns and waitlisted applicants in older saved data")
 
         val qr = QrCode("BC0013")
         val image = BufferedImage(290, 290, BufferedImage.TYPE_INT_RGB)

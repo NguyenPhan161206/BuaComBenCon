@@ -182,13 +182,7 @@ internal class CoordinatorController(
                 }
                 UiUtils.visible(card, R.id.allocate_action, true)
                 UiUtils.text(card, R.id.allocate_action, "Xét điều kiện")
-                UiUtils.click(card, R.id.allocate_action) {
-                    if (actions.connected) reviewRegistration(registration)
-                    else confirmAllocation(campaign, registration)
-                }
-            } else if (!actions.connected && registration.status == DemoStore.WAITING) {
-                UiUtils.visible(card, R.id.allocate_action, true)
-                UiUtils.click(card, R.id.allocate_action) { confirmAllocation(campaign, registration) }
+                UiUtils.click(card, R.id.allocate_action) { reviewRegistration(registration) }
             }
             if (registration.status == DemoStore.ALLOCATED) {
                 UiUtils.visible(card, R.id.ticket_action, true)
@@ -222,28 +216,6 @@ internal class CoordinatorController(
             .setPositiveButton("Đạt") { _, _ -> review(true) }
             .show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = registration.complete
-    }
-
-    private fun confirmAllocation(campaign: DemoStore.Campaign, registration: DemoStore.Registration) {
-        val earlier = store.inCampaign(campaign.id)
-            .takeWhile { it !== registration }
-            .firstOrNull { it.status == DemoStore.PENDING || it.status == DemoStore.WAITING }
-        if (earlier != null) {
-            UiUtils.info(
-                activity, "Còn hồ sơ đăng ký trước",
-                "Vui lòng xem hồ sơ ${earlier.id} trước để giữ thứ tự sắp xếp của đợt."
-            )
-            return
-        }
-        AlertDialog.Builder(activity)
-            .setTitle("Xác nhận điều kiện tham gia")
-            .setMessage("Bạn đã kiểm tra hồ sơ theo tiêu chí công bố của đợt? Số suất được cấp dựa trên số xác nhận cung cấp, không dựa trên cam kết.")
-            .setNegativeButton("Quay lại", null)
-            .setPositiveButton("Đã kiểm tra") { _, _ ->
-                UiUtils.toast(activity, (store as DemoStore).allocate(registration))
-                onRenderRequest()
-            }
-            .show()
     }
 
     private fun editSupply(campaign: DemoStore.Campaign) {
@@ -369,7 +341,7 @@ internal class CoordinatorController(
         consentBox.text = "Tôi đã trao đổi với người chăm sóc và được đồng ý ghi nhận thông tin liên hệ."
         drafts.getBundle(draftKey())?.let { consentBox.isChecked = it.getBoolean("consent") }
         val incomplete = form.findViewById<CheckBox>(R.id.incomplete_registration)
-        UiUtils.visible(form, R.id.incomplete_registration, actions.connected)
+        UiUtils.visible(form, R.id.incomplete_registration, true)
         incomplete.isChecked = drafts.getBundle(draftKey())?.getBoolean("incomplete") ?: false
         incomplete.setOnCheckedChangeListener { _, checked ->
             val draft = drafts.getBundle(draftKey()) ?: Bundle()

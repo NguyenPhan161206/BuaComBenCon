@@ -74,8 +74,9 @@ class DemoStore(context: Context) : ScreenData() {
         var status: String,
     ) {
         var code = "BC" + id.substring(1)
-        var reviewed = false
+        var reviewed = status in setOf(ALLOCATED, WAITING, RECEIVED, REJECTED)
         var complete = true
+        var completionOrder: Long? = null
         var note = ""
     }
 
@@ -89,7 +90,9 @@ class DemoStore(context: Context) : ScreenData() {
         campaigns.clear()
         registrations.clear()
         donorPledged = 0
-        campaigns.add(Campaign("c1", "Bữa trưa ấm lòng", "Bữa trưa", 0, 30, "11:00 – 12:00"))
+        campaigns.add(Campaign("c1", "Bữa trưa ấm lòng", "Bữa trưa", 0, 30, "11:00 – 12:00").apply {
+            allocated = true
+        })
         campaigns.add(Campaign("c2", "Thêm một bữa cơm lành", "Bữa trưa", 1, 40, "11:00 – 12:00"))
         campaigns.add(Campaign("c3", "Bữa chiều sẻ chia", "Bữa chiều", 2, 25, "16:30 – 17:30"))
         val past = Campaign("c0", "Bữa cơm ngày hôm qua", "Bữa trưa", -1, 30, "11:00 – 12:00")
@@ -107,7 +110,9 @@ class DemoStore(context: Context) : ScreenData() {
                 else "Người chăm sóc " + String.format(Locale.US, "%02d", index)
             registrations.add(
                 Registration(String.format(Locale.US, "R%04d", index), "c1", name,
-                    "0900000000", index == 13, index % 4 == 0, status)
+                    "0900000000", index == 13, index % 4 == 0, status).apply {
+                    completionOrder = index.toLong()
+                }
             )
         }
         registrations.add(Registration("R0036", "c0", "Người chăm sóc (mẫu)",
@@ -124,6 +129,22 @@ class DemoStore(context: Context) : ScreenData() {
         val raw = prefs.getString("state", null) ?: return
         try {
             val root = JSONObject(raw)
+            val savedRegistrations = root.getJSONArray("registrations")
+            registrations.clear()
+            for (index in 0 until savedRegistrations.length()) {
+                val json = savedRegistrations.getJSONObject(index)
+                val registration = Registration(json.getString("id"), json.getString("cid"),
+                    json.getString("name"), json.getString("phone"), json.getBoolean("mine"),
+                    json.getBoolean("assisted"), json.getString("status"))
+                registration.note = json.getString("note")
+                registration.reviewed = json.optBoolean("reviewed", registration.reviewed)
+                registration.complete = json.optBoolean("complete", true)
+                if (registration.complete) {
+                    registration.completionOrder = json.optLong("completionOrder", index + 1L)
+                }
+                registrations.add(registration)
+            }
+
             val savedCampaigns = root.getJSONArray("campaigns")
             campaigns.clear()
             for (index in 0 until savedCampaigns.length()) {
@@ -139,18 +160,18 @@ class DemoStore(context: Context) : ScreenData() {
                 campaign.deadline = json.getString("deadline")
                 campaign.rules = json.getString("rules")
                 campaign.registrationOpen = json.optBoolean("open", campaign.day > 0)
+                campaign.allocated = if (json.has("allocated")) {
+                    json.getBoolean("allocated")
+                } else {
+                    campaign.id == "c1" || inCampaign(campaign.id).any { it.status in setOf(ALLOCATED, WAITING, RECEIVED) }
+                }
+                json.optJSONArray("volunteers")?.let { volunteers ->
+                    campaign.volunteers.clear()
+                    for (volunteerIndex in 0 until volunteers.length()) {
+                        campaign.volunteers.add(volunteers.getString(volunteerIndex))
+                    }
+                }
                 campaigns.add(campaign)
-            }
-
-            val savedRegistrations = root.getJSONArray("registrations")
-            registrations.clear()
-            for (index in 0 until savedRegistrations.length()) {
-                val json = savedRegistrations.getJSONObject(index)
-                val registration = Registration(json.getString("id"), json.getString("cid"),
-                    json.getString("name"), json.getString("phone"), json.getBoolean("mine"),
-                    json.getBoolean("assisted"), json.getString("status"))
-                registration.note = json.getString("note")
-                registrations.add(registration)
             }
 
             donorPledged = root.optInt("donor", 0)
@@ -180,7 +201,9 @@ class DemoStore(context: Context) : ScreenData() {
                     .put("note", campaign.note)
                     .put("deadline", campaign.deadline)
                     .put("rules", campaign.rules)
-                    .put("open", campaign.registrationOpen))
+                    .put("open", campaign.registrationOpen)
+                    .put("allocated", campaign.allocated)
+                    .put("volunteers", JSONArray(campaign.volunteers)))
             }
             val savedRegistrations = JSONArray()
             for (registration in registrations) {
@@ -192,6 +215,9 @@ class DemoStore(context: Context) : ScreenData() {
                     .put("mine", registration.mine)
                     .put("assisted", registration.assisted)
                     .put("status", registration.status)
+                    .put("reviewed", registration.reviewed)
+                    .put("complete", registration.complete)
+                    .put("completionOrder", registration.completionOrder)
                     .put("note", registration.note))
             }
             val root = JSONObject()
@@ -212,29 +238,41 @@ class DemoStore(context: Context) : ScreenData() {
     ): Registration {
         val campaign = campaign(campaignId)
         check(!campaign.archived && campaign.registrationOpen) { "Đợt này đã đóng đăng ký." }
-        val cleanPhone = phone.replace(Regex("[\\s.-]"), "")
+        val recipientNameKey = nameKey(name)
+        val recipientPhoneKey = phoneKey(phone)
         val duplicate = registrations.any {
             it.campaignId == campaignId &&
             it.status != CANCELLED && it.status != REJECTED &&
-            (it.phone.replace(Regex("[\\s.-]"), "") == cleanPhone || (mine && it.mine))
+            ((nameKey(it.name) == recipientNameKey && phoneKey(it.phone) == recipientPhoneKey) || (mine && it.mine))
         }
         check(!duplicate) { "Người nhận này đã có hồ sơ đăng ký cho đợt này." }
         val id = String.format(Locale.US, "R%04d", registrations.size + 1)
         val registration = Registration(id, campaignId, name, phone, mine, assisted, PENDING)
         registration.note = note
         registration.complete = complete
+        if (complete) registration.completionOrder = nextCompletionOrder()
         registrations.add(registration)
         save()
         return registration
     }
 
+    private fun nameKey(name: String) = name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+
+    private fun phoneKey(phone: String): String {
+        val digits = phone.replace(Regex("[\\s.()-]"), "")
+        return if (digits.startsWith("+84")) "0" + digits.drop(3) else digits
+    }
+
     fun completeRegistration(registrationId: String, note: String): Boolean {
         val reg = registration(registrationId) ?: return false
+        if (!reg.complete) reg.completionOrder = nextCompletionOrder()
         reg.complete = true
         if (note.isNotEmpty()) reg.note = note
         save()
         return true
     }
+
+    private fun nextCompletionOrder(): Long = (registrations.mapNotNull { it.completionOrder }.maxOrNull() ?: 0) + 1
 
     fun allocate(registration: Registration): String {
         if (registration.status != PENDING && registration.status != WAITING) {
@@ -274,6 +312,7 @@ class DemoStore(context: Context) : ScreenData() {
     fun allocateCampaign(campaignId: String): Pair<Int, Int> {
         val campaign = campaign(campaignId)
         val pending = inCampaign(campaignId).filter { it.status == PENDING && it.reviewed }
+            .sortedBy { it.completionOrder ?: Long.MAX_VALUE }
         var assignedCount = 0
         var waitingCount = 0
         for (reg in pending) {
@@ -294,7 +333,8 @@ class DemoStore(context: Context) : ScreenData() {
         val campaign = campaign(campaignId)
         check(campaign.allocated) { "Đợt chưa phân bổ lần đầu." }
         if (assigned(campaign.id) >= campaign.confirmed) return null
-        val waiting = inCampaign(campaignId).firstOrNull { it.status == WAITING && it.reviewed } ?: return null
+        val waiting = inCampaign(campaignId).filter { it.status == WAITING && it.reviewed }
+            .minByOrNull { it.completionOrder ?: Long.MAX_VALUE } ?: return null
         waiting.status = ALLOCATED
         save()
         return waiting
