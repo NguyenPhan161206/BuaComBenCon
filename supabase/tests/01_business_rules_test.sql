@@ -91,8 +91,18 @@ BEGIN
     PERFORM public.set_registration_open('qa-intake', true);
     ASSERT (SELECT is_registration_open FROM public.campaigns WHERE id = 'qa-intake'), 'Coordinator reopens intake';
     PERFORM public.assign_campaign_volunteer('qa-intake', '33333333-3333-3333-3333-333333333333');
-    ASSERT EXISTS (SELECT 1 FROM public.campaign_volunteers WHERE campaign_id = 'qa-intake' AND volunteer_id = '33333333-3333-3333-3333-333333333333'), 'Volunteer assigned to campaign';
-    RAISE NOTICE 'PASS: toggle registration and volunteer assignment';
+    RAISE NOTICE 'PASS: toggle registration';
+
+    result := public.create_campaign('QA legacy', 'Trưa', current_date + 2,
+        time '11:00', time '12:00', 'Mẫu', 'Mẫu', 20);
+    ASSERT EXISTS (SELECT 1 FROM public.campaigns WHERE id = result->>'id'),
+        'The existing eight-argument call still creates a campaign';
+    result := public.create_campaign('QA volunteer', 'Trưa', current_date + 2,
+        time '11:00', time '12:00', 'Mẫu', 'Mẫu', 20, '33333333-3333-3333-3333-333333333333');
+    ASSERT EXISTS (SELECT 1 FROM public.campaigns WHERE id = result->>'id'),
+        'The nine-argument call creates a campaign';
+    PERFORM set_config('bcc_qa.created_campaign_id', result->>'id', true);
+    RAISE NOTICE 'PASS: both campaign creation signatures';
 END;
 $$;
 
@@ -119,6 +129,11 @@ BEGIN
     ASSERT EXISTS (SELECT FROM public.campaigns WHERE id = 'qa-pickup'), 'Volunteer sees only assigned campaigns';
     ASSERT NOT EXISTS (SELECT FROM public.campaigns WHERE id = 'qa-tie'), 'Volunteer has no unassigned campaign rows';
     ASSERT NOT EXISTS (SELECT FROM public.registrations), 'Volunteer never reads registration records directly';
+    ASSERT EXISTS (SELECT FROM public.campaigns WHERE id = 'qa-intake'),
+        'Volunteer sees the campaign assigned by the coordinator';
+    ASSERT EXISTS (SELECT FROM public.campaigns WHERE id = current_setting('bcc_qa.created_campaign_id')),
+        'Volunteer sees the campaign assigned at creation';
+    RAISE NOTICE 'PASS: volunteer assignment during and after creation';
 
     result := public.verify_ticket('QA_VALID', 'qa-pickup');
     ASSERT (result->>'valid')::boolean, 'Code verifies in time';
