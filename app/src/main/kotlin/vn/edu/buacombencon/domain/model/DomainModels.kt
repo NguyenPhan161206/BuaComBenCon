@@ -83,8 +83,19 @@ data class Commitment(
     val quantity: Int,
     val cadence: String,
     val consent: Boolean = true,
-    val status: String = "PENDING"
-)
+    val status: String = "PENDING",
+    val confirmedQuantity: Int = 0,
+    val reviewNote: String = "",
+    val updatedAt: String = ""
+) {
+    fun statusLabel(): String = when (status) {
+        "CONFIRMED" -> "Đã xác nhận"
+        "PARTIALLY_CONFIRMED" -> "Xác nhận một phần"
+        "REJECTED" -> "Từ chối"
+        "CANCELLED" -> "Đã hủy"
+        else -> "Chờ xác nhận"
+    }
+}
 
 data class UserProfile(
     val id: String,

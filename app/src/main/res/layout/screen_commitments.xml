@@ -19,7 +19,7 @@
         android:layout_marginTop="8dp" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Theo dõi số suất bạn mong muốn đồng hành."
+        android:text="Theo dõi số suất bạn mong muốn đồng hành và kết quả xác nhận."
         android:id="@+id/page_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -48,6 +48,13 @@
         android:orientation="vertical"
         android:visibility="gone">
         <LinearLayout
+            android:id="@+id/commitment_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/commitment_demo_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"

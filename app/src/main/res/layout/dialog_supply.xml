@@ -12,7 +12,19 @@
     tools:context=".MainActivity">
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Số xác nhận cung cấp"
+        android:id="@+id/supply_commitments_info"
+        android:text=""
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="13sp"
+        android:textColor="@color/green"
+        android:fontFamily="sans-serif-medium"
+        android:layout_marginTop="4dp"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiTextView
+        style="@style/UiText"
+        android:id="@+id/supply_confirmed_label"
+        android:text="Nguồn tự chuẩn bị (suất)"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="13sp"
@@ -22,7 +34,7 @@
     <vn.edu.buacombencon.UiEditText
         style="@style/UiInput"
         android:id="@+id/supply_confirmed"
-        android:hint="Số suất"
+        android:hint="Số suất tự chuẩn bị"
         android:inputType="number"
         android:maxLines="1" />
     <vn.edu.buacombencon.UiTextView

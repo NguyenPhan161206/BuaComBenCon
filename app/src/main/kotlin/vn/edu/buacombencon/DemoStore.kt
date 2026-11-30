@@ -38,6 +38,7 @@ class DemoStore(context: Context) : ScreenData() {
         val time: String,
     ) {
         var pledged = confirmed + 10
+        var selfPrepared = confirmed
         var prepared = if (day <= 0) confirmed else 0
         var registrationOpen = day > 0
         var location = "Điểm phát An Tâm · khu sinh hoạt chung (mẫu)"
@@ -257,6 +258,7 @@ class DemoStore(context: Context) : ScreenData() {
 open class ScreenData {
     val campaigns = mutableListOf<DemoStore.Campaign>()
     val registrations = mutableListOf<DemoStore.Registration>()
+    val commitments = mutableListOf<vn.edu.buacombencon.domain.model.Commitment>()
     val receivedCounts = mutableMapOf<String, Int>()
     val handoverTimes = mutableMapOf<String, List<String>>()
     var profileName = ""
@@ -268,6 +270,7 @@ open class ScreenData {
     fun campaign(id: String): DemoStore.Campaign = campaigns.firstOrNull { it.id == id } ?: campaigns.first()
     fun registration(id: String): DemoStore.Registration? = registrations.firstOrNull { it.id == id }
     fun inCampaign(id: String): List<DemoStore.Registration> = registrations.filter { it.campaignId == id }
+    fun commitmentsInCampaign(id: String) = commitments.filter { it.campaignId == id }
     fun mine(id: String): DemoStore.Registration? =
         registrations.firstOrNull { it.mine && it.campaignId == id && it.status != DemoStore.CANCELLED && it.status != DemoStore.REJECTED }
 

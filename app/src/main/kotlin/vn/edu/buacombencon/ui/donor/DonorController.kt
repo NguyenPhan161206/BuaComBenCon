@@ -1,6 +1,7 @@
 package vn.edu.buacombencon.ui.donor
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -9,11 +10,13 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Spinner
+import android.widget.TextView
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.R
+import vn.edu.buacombencon.ScreenData
 import vn.edu.buacombencon.ui.shell.MealActions
 import vn.edu.buacombencon.ui.shell.UiUtils
-import vn.edu.buacombencon.ScreenData
+import java.util.UUID
 
 internal class DonorController(
     private val activity: Activity,
@@ -28,7 +31,8 @@ internal class DonorController(
     private val onNavigate: (String) -> Unit,
     private val onSwitchTab: (Int) -> Unit,
     private val onChooseCampaign: (View, Boolean) -> String?,
-    private val draftKey: () -> String
+    private val draftKey: () -> String,
+    private val onEditProfile: () -> Unit = {}
 ) {
     fun renderDonorHome() {
         val page = activity.layoutInflater.inflate(R.layout.screen_donor_home, content, true)
@@ -66,12 +70,24 @@ internal class DonorController(
         UiUtils.click(page, R.id.submit_pledge) {
             val nameVal = name.text.toString().trim()
             val phoneVal = phone.text.toString().trim()
+            val cleanPhone = phoneVal.replace(Regex("[\\s.-]"), "")
+            val validPhone = cleanPhone.matches(Regex("(0[0-9]{9}|\\+84[0-9]{9})"))
+
+            if (actions.connected && (nameVal.length < 2 || !validPhone)) {
+                AlertDialog.Builder(activity)
+                    .setTitle("Cần bổ sung thông tin liên hệ")
+                    .setMessage("Tài khoản Nhà hảo tâm cần tên hiển thị và số điện thoại hợp lệ để điều phối viên liên hệ xác nhận cam kết.")
+                    .setNegativeButton("Để sau", null)
+                    .setPositiveButton("Cập nhật liên hệ") { _, _ -> onEditProfile() }
+                    .show()
+                return@click
+            }
+
             if (nameVal.length < 2) {
                 name.error = "Nhập tên có ít nhất 2 ký tự"
                 return@click
             }
-            val cleanPhone = phoneVal.replace(Regex("[\\s.-]"), "")
-            if (!cleanPhone.matches(Regex("(0[0-9]{9}|\\+84[0-9]{9})"))) {
+            if (!validPhone) {
                 phone.error = "Nhập số gồm 10 chữ số bắt đầu bằng 0 hoặc +84"
                 return@click
             }
@@ -84,19 +100,29 @@ internal class DonorController(
                 UiUtils.info(activity, "Cần sự đồng ý", "Vui lòng đồng ý để đơn vị liên hệ về đăng ký.")
                 return@click
             }
+
+            val currentDraft = drafts.getBundle(draftKey()) ?: Bundle()
+            val requestId = currentDraft.getString("request_id")?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString().also { generated ->
+                    currentDraft.putString("request_id", generated)
+                    drafts.putBundle(draftKey(), currentDraft)
+                }
+
             fun done() {
                 drafts.remove(draftKey())
                 fields.clear()
                 spinners.clear()
                 setConsent(null)
                 onSwitchTab(1)
-                UiUtils.info(activity, "Đã ghi nhận cam kết",
-                    "Cam kết đang chờ đơn vị liên hệ. Số suất xác nhận cung cấp chưa thay đổi.")
+                UiUtils.info(
+                    activity, "Đã ghi nhận cam kết",
+                    "Cam kết đang chờ điều phối viên xác nhận. Số suất xác nhận cung cấp chỉ tăng khi điều phối viên duyệt."
+                )
             }
+
             val frequency = cadence.selectedItem.toString()
             if (actions.connected) {
-                actions.action("save_commitment", "p_campaign_id" to campaign.id,
-                    "p_quantity" to count, "p_cadence" to frequency, "p_consent" to true) { done() }
+                actions.saveCommitment(campaign.id, count, frequency, requestId) { done() }
             } else {
                 if (store.donorPledged > 0) {
                     val old = store.campaign(store.donorCampaign)
@@ -114,6 +140,92 @@ internal class DonorController(
 
     fun renderCommitments() {
         val page = activity.layoutInflater.inflate(R.layout.screen_commitments, content, true)
+        if (actions.connected) {
+            if (store.commitments.isEmpty()) {
+                UiUtils.empty(
+                    activity.layoutInflater, page.findViewById(R.id.commitment_empty), "Bắt đầu từ một bữa ăn",
+                    "Chọn một đợt phù hợp và gửi mong muốn đồng hành."
+                )
+                UiUtils.visible(page, R.id.commitment_browse_action, true)
+                UiUtils.click(page, R.id.commitment_browse_action) { onSwitchTab(0) }
+                return
+            }
+            UiUtils.visible(page, R.id.commitment_details, true)
+            UiUtils.visible(page, R.id.commitment_demo_card, false)
+            val listContainer = page.findViewById<LinearLayout>(R.id.commitment_list)
+            listContainer.visibility = View.VISIBLE
+            listContainer.removeAllViews()
+
+            val dp = activity.resources.displayMetrics.density
+            for (item in store.commitments) {
+                val campaign = store.campaigns.firstOrNull { it.id == item.campaignId }
+                val card = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(R.drawable.card_white)
+                    val pad = (18 * dp).toInt()
+                    setPadding(pad, pad, pad, pad)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (12 * dp).toInt() }
+                }
+
+                val statusView = TextView(activity).apply {
+                    text = item.statusLabel().uppercase()
+                    textSize = 11f
+                    setTextColor(
+                        when (item.status) {
+                            "CONFIRMED" -> activity.getColor(R.color.green)
+                            "REJECTED", "CANCELLED" -> 0xFFB42318.toInt()
+                            else -> activity.getColor(R.color.ui_orange)
+                        }
+                    )
+                    typeface = UiUtils.typeface(true)
+                }
+
+                val qtyView = TextView(activity).apply {
+                    text = if (item.confirmedQuantity > 0) {
+                        "Đề nghị ${item.quantity} suất · Đã xác nhận ${item.confirmedQuantity} suất"
+                    } else {
+                        "Đề nghị ${item.quantity} suất"
+                    }
+                    textSize = 17f
+                    setTextColor(activity.getColor(R.color.ink))
+                    typeface = UiUtils.typeface(true)
+                    setPadding(0, (8 * dp).toInt(), 0, 0)
+                }
+
+                val titleView = TextView(activity).apply {
+                    val datePart = campaign?.date()?.let { " · $it" }.orEmpty()
+                    text = "${campaign?.title ?: item.campaignId}$datePart · ${item.cadence}"
+                    textSize = 13f
+                    setTextColor(activity.getColor(R.color.muted))
+                    setPadding(0, (4 * dp).toInt(), 0, 0)
+                }
+
+                card.addView(statusView)
+                card.addView(qtyView)
+                card.addView(titleView)
+
+                if (item.reviewNote.isNotBlank()) {
+                    val noteView = TextView(activity).apply {
+                        text = "Ghi chú điều phối: ${item.reviewNote}"
+                        textSize = 13f
+                        setTextColor(activity.getColor(R.color.ink))
+                        setPadding(0, (6 * dp).toInt(), 0, 0)
+                    }
+                    card.addView(noteView)
+                }
+                listContainer.addView(card)
+            }
+
+            UiUtils.visible(page, R.id.commitment_browse_action, true)
+            UiUtils.text(page, R.id.commitment_browse_action, "Gửi cam kết mới")
+            UiUtils.click(page, R.id.commitment_browse_action) { onSwitchTab(0) }
+            UiUtils.click(page, R.id.commitment_report_action) { onSwitchTab(2) }
+            return
+        }
+
         if (store.donorPledged == 0) {
             UiUtils.empty(
                 activity.layoutInflater, page.findViewById(R.id.commitment_empty), "Bắt đầu từ một bữa ăn",
@@ -124,11 +236,11 @@ internal class DonorController(
             return
         }
         UiUtils.visible(page, R.id.commitment_details, true)
+        UiUtils.visible(page, R.id.commitment_demo_card, true)
         val campaign = store.campaign(store.donorCampaign)
         UiUtils.text(page, R.id.commitment_quantity, "${store.donorPledged} suất ăn")
         UiUtils.text(page, R.id.commitment_title, campaign.title)
         UiUtils.text(page, R.id.commitment_time, "${campaign.date()} · ${store.donorCadence}")
-        if (actions.connected) UiUtils.text(page, R.id.commitment_edit_action, "Gửi cam kết mới")
         UiUtils.click(page, R.id.commitment_edit_action) {
             onNavigate("pledge:${campaign.id}")
         }

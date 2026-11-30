@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.ScreenData
+import vn.edu.buacombencon.domain.model.Commitment
 import vn.edu.buacombencon.domain.model.UserRole
 import java.net.HttpURLConnection
 import java.net.URL
@@ -62,7 +63,6 @@ internal class SupabaseRepository(
         expiresAt = stored.expiresAt
         userId = stored.userId
         userEmail = stored.email
-        // Xác thực lại phiên (tự refresh nếu sắp hết hạn) và tải lại vai trò + hồ sơ mới nhất
         loadProfile()
     }
 
@@ -123,11 +123,13 @@ internal class SupabaseRepository(
         val campaigns = rows("/rest/v1/campaigns?select=*&order=event_date.desc,id").map { row ->
             val date = LocalDate.parse(row.getString("event_date"))
             val day = ChronoUnit.DAYS.between(LocalDate.now(zone), date).toInt()
+            val confirmed = row.getInt("confirmed_supply")
             DemoStore.Campaign(row.getString("id"), row.getString("title"), row.getString("meal"), day,
-                row.getInt("confirmed_supply"), row.getString("pickup_time")).apply {
+                confirmed, row.getString("pickup_time")).apply {
                 fixedDate = date
                 pledged = row.getInt("pledged_supply")
                 prepared = row.getInt("prepared_supply")
+                selfPrepared = row.optInt("self_prepared_supply", confirmed)
                 location = row.getString("location")
                 deadline = row.getString("deadline")
                 rules = row.getString("rules")
@@ -159,12 +161,28 @@ internal class SupabaseRepository(
                     }
                 }
         }
-        val commitments = if (role == UserRole.DONOR)
-            JSONArray(request("/rest/v1/commitments?select=campaign_id,quantity,cadence&order=created_at.desc,id&limit=1",
-                authenticated = true)).optJSONObject(0) else null
+        val commitmentList = if (role == UserRole.DONOR || role == UserRole.COORDINATOR) {
+            rows("/rest/v1/commitments?select=id,campaign_id,donor_name,donor_phone,quantity,confirmed_quantity,cadence,status,review_note,updated_at&order=created_at.desc,id")
+                .map { row ->
+                    Commitment(
+                        id = row.getString("id"),
+                        campaignId = row.getString("campaign_id"),
+                        donorName = row.optString("donor_name"),
+                        donorPhone = row.optString("donor_phone"),
+                        quantity = row.getInt("quantity"),
+                        confirmedQuantity = row.optInt("confirmed_quantity", 0),
+                        cadence = row.optString("cadence", "Theo đợt"),
+                        status = row.optString("status", "PENDING"),
+                        reviewNote = row.optString("review_note"),
+                        updatedAt = row.optString("updated_at")
+                    )
+                }
+        } else emptyList()
+
         return ScreenData().apply {
             this.campaigns.addAll(campaigns)
             this.registrations.addAll(registrations)
+            this.commitments.addAll(commitmentList)
             this.profileName = this@SupabaseRepository.profileName
             this.profilePhone = this@SupabaseRepository.profilePhone
             for ((campaignId, summary) in summaries) {
@@ -175,10 +193,10 @@ internal class SupabaseRepository(
                     format.format(Instant.parse(times.getString(index)))
                 }
             }
-            commitments?.let { row ->
-                donorPledged = row.getInt("quantity")
-                donorCampaign = row.getString("campaign_id")
-                donorCadence = row.getString("cadence")
+            commitmentList.firstOrNull()?.let { latest ->
+                donorPledged = latest.quantity
+                donorCampaign = latest.campaignId
+                donorCadence = latest.cadence
             }
         }
     }

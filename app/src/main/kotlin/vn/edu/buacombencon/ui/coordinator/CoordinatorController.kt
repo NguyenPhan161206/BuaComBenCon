@@ -89,7 +89,7 @@ internal class CoordinatorController(
             page, arrayOf("Đã xác nhận", "Đã sắp xếp", "Đã trao"),
             intArrayOf(campaign.confirmed, store.assigned(campaign.id), store.received(campaign))
         )
-        UiUtils.text(page, R.id.supply_summary, "Cam kết ${campaign.pledged} · Thực chuẩn bị ${campaign.prepared}")
+        UiUtils.text(page, R.id.supply_summary, "Tự chuẩn bị ${campaign.selfPrepared} · Cam kết ${campaign.pledged} · Thực chuẩn bị ${campaign.prepared}")
         UiUtils.visible(page, R.id.assisted_action, campaign.registrationOpen)
         UiUtils.click(page, R.id.assisted_action) { onNavigate("assisted") }
         UiUtils.text(
@@ -184,6 +184,7 @@ internal class CoordinatorController(
                 "Danh sách sẽ cập nhật khi có đăng ký hoặc thay đổi kết quả."
             )
         }
+        CommitmentReviewSection.render(activity, store, actions, content, campaign, onRenderRequest)
     }
 
     private fun reviewRegistration(registration: DemoStore.Registration) {
@@ -224,41 +225,53 @@ internal class CoordinatorController(
     }
 
     private fun editSupply(campaign: DemoStore.Campaign) {
-        val form = activity.layoutInflater.inflate(R.layout.dialog_supply, null, false)
-        val confirmed = form.findViewById<EditText>(R.id.supply_confirmed)
-        val prepared = form.findViewById<EditText>(R.id.supply_prepared)
-        val note = form.findViewById<EditText>(R.id.supply_note)
+    val form = activity.layoutInflater.inflate(R.layout.dialog_supply, null, false)
+    val infoView = form.findViewById<android.widget.TextView>(R.id.supply_commitments_info)
+    val confirmed = form.findViewById<EditText>(R.id.supply_confirmed)
+    val prepared = form.findViewById<EditText>(R.id.supply_prepared)
+    val note = form.findViewById<EditText>(R.id.supply_note)
+    val fromCommitments = if (actions.connected) maxOf(0, campaign.confirmed - campaign.selfPrepared) else 0
+    if (actions.connected) {
+        infoView.visibility = android.view.View.VISIBLE
+        infoView.text = "Từ cam kết đã xác nhận: $fromCommitments suất · Tổng xác nhận = tự chuẩn bị + $fromCommitments"
+        confirmed.setText(campaign.selfPrepared.toString())
+    } else {
+        infoView.visibility = android.view.View.GONE
         confirmed.setText(campaign.confirmed.toString())
-        prepared.setText(campaign.prepared.toString())
-        note.setText(campaign.note)
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle("Cập nhật đợt hỗ trợ")
-            .setView(form)
-            .setNegativeButton("Hủy", null)
-            .setPositiveButton("Lưu", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val confirmedCount = confirmed.text.toString().trim().toIntOrNull() ?: -1
-                val preparedCount = prepared.text.toString().trim().toIntOrNull() ?: -1
-                val receivedCount = store.received(campaign)
-                val minimum = maxOf(store.assigned(campaign.id), receivedCount)
-                if (confirmedCount !in minimum..1000) {
-                    confirmed.error = "Từ $minimum đến 1.000 suất"
-                    return@setOnClickListener
-                }
-                if (preparedCount !in receivedCount..confirmedCount) {
-                    prepared.error = "Từ $receivedCount đến $confirmedCount suất"
-                    return@setOnClickListener
-                }
-                actions.updateSupply(campaign, confirmedCount, preparedCount, note.text.toString().trim()) {
-                    dialog.dismiss()
-                    onRenderRequest()
-                }
+    }
+    prepared.setText(campaign.prepared.toString())
+    note.setText(campaign.note)
+    val dialog = AlertDialog.Builder(activity)
+        .setTitle("Cập nhật nguồn đợt hỗ trợ")
+        .setView(form)
+        .setNegativeButton("Hủy", null)
+        .setPositiveButton("Lưu", null)
+        .create()
+    dialog.setOnShowListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val selfCount = confirmed.text.toString().trim().toIntOrNull() ?: -1
+            val preparedCount = prepared.text.toString().trim().toIntOrNull() ?: -1
+            val receivedCount = store.received(campaign)
+            val totalConfirmed = selfCount + fromCommitments
+            val minimumTotal = maxOf(store.assigned(campaign.id), receivedCount)
+            val minimumSelf = maxOf(0, minimumTotal - fromCommitments)
+            val maxSelf = maxOf(0, 1000 - fromCommitments)
+            if (selfCount !in minimumSelf..maxSelf) {
+                confirmed.error = "Từ $minimumSelf đến $maxSelf suất"
+                return@setOnClickListener
+            }
+            if (preparedCount !in receivedCount..totalConfirmed) {
+                prepared.error = "Từ $receivedCount đến $totalConfirmed suất"
+                return@setOnClickListener
+            }
+            actions.updateSelfSupply(campaign, selfCount, preparedCount, note.text.toString().trim()) {
+                dialog.dismiss()
+                onRenderRequest()
             }
         }
-        dialog.show()
     }
+    dialog.show()
+}
 
     fun renderCreateCampaign(onCreated: (String) -> Unit) {
         val page = activity.layoutInflater.inflate(R.layout.screen_create, content, true)

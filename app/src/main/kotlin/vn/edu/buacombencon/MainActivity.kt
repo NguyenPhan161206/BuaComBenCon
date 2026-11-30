@@ -184,12 +184,10 @@ open class MainActivity : Activity() {
             repository to snapshot
         }, onError = { error ->
             if (error is IOException) {
-                // Keep encrypted session on network failure and let user retry
                 restoringSession = false
                 restoreError = "Không kết nối được máy chủ để khôi phục phiên. Kiểm tra mạng rồi thử lại."
                 render()
             } else {
-                // Session expired, revoked, or profile missing -> clear and require sign-in
                 RepositoryProvider.sessionStorage(this).clear()
                 restoringSession = false
                 restoreError = null
@@ -302,7 +300,8 @@ open class MainActivity : Activity() {
             },
             onSwitchTab = { switchTab(it) },
             onChooseCampaign = { page, includeArchived -> chooseCampaign(page, includeArchived) },
-            draftKey = ::draftKey
+            draftKey = ::draftKey,
+            onEditProfile = ::editProfileDialog
         )
 
         accountController = AccountController(
@@ -914,33 +913,47 @@ open class MainActivity : Activity() {
 
     private fun editSupply(campaign: DemoStore.Campaign) {
         val form = layoutInflater.inflate(R.layout.dialog_supply, null, false)
+        val infoView = form.findViewById<TextView>(R.id.supply_commitments_info)
         val confirmed = form.findViewById<EditText>(R.id.supply_confirmed)
         val prepared = form.findViewById<EditText>(R.id.supply_prepared)
         val note = form.findViewById<EditText>(R.id.supply_note)
-        confirmed.setText(campaign.confirmed.toString())
+
+        val fromCommitments = if (actions.connected) maxOf(0, campaign.confirmed - campaign.selfPrepared) else 0
+        if (actions.connected) {
+            infoView.visibility = View.VISIBLE
+            infoView.text = "Từ cam kết đã xác nhận: $fromCommitments suất · Tổng xác nhận = tự chuẩn bị + $fromCommitments"
+            confirmed.setText(campaign.selfPrepared.toString())
+        } else {
+            infoView.visibility = View.GONE
+            confirmed.setText(campaign.confirmed.toString())
+        }
         prepared.setText(campaign.prepared.toString())
         note.setText(campaign.note)
+
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Cập nhật đợt hỗ trợ")
+            .setTitle("Cập nhật nguồn đợt hỗ trợ")
             .setView(form)
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val confirmedCount = confirmed.text.toString().trim().toIntOrNull() ?: -1
+                val selfCount = confirmed.text.toString().trim().toIntOrNull() ?: -1
                 val preparedCount = prepared.text.toString().trim().toIntOrNull() ?: -1
                 val receivedCount = data.received(campaign)
-                val minimum = maxOf(data.assigned(campaign.id), receivedCount)
-                if (confirmedCount !in minimum..1000) {
-                    confirmed.error = "Từ $minimum đến 1.000 suất"
+                val totalConfirmed = selfCount + fromCommitments
+                val minimumTotal = maxOf(data.assigned(campaign.id), receivedCount)
+                val minimumSelf = maxOf(0, minimumTotal - fromCommitments)
+                val maxSelf = maxOf(0, 1000 - fromCommitments)
+                if (selfCount !in minimumSelf..maxSelf) {
+                    confirmed.error = "Từ $minimumSelf đến $maxSelf suất"
                     return@setOnClickListener
                 }
-                if (preparedCount !in receivedCount..confirmedCount) {
-                    prepared.error = "Từ $receivedCount đến $confirmedCount suất"
+                if (preparedCount !in receivedCount..totalConfirmed) {
+                    prepared.error = "Từ $receivedCount đến $totalConfirmed suất"
                     return@setOnClickListener
                 }
-                actions.updateSupply(campaign, confirmedCount, preparedCount, note.text.toString().trim()) {
+                actions.updateSelfSupply(campaign, selfCount, preparedCount, note.text.toString().trim()) {
                     dialog.dismiss()
                     render()
                 }
