@@ -4,9 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.widget.LinearLayout
 import vn.edu.buacombencon.R
+import vn.edu.buacombencon.ScreenData
 import vn.edu.buacombencon.ui.shell.MealActions
 import vn.edu.buacombencon.ui.shell.UiUtils
-import vn.edu.buacombencon.ScreenData
 import java.util.Locale
 
 internal class AccountController(
@@ -18,17 +18,25 @@ internal class AccountController(
     private val onChooseRole: () -> Unit,
     private val onResetDemo: () -> Unit,
     private val onRefresh: () -> Unit,
-    private val onSignOut: () -> Unit
+    private val onSignOut: () -> Unit,
+    private val onEditProfile: () -> Unit = {}
 ) {
     fun renderProfile(role: Int) {
         val page = activity.layoutInflater.inflate(R.layout.screen_profile, content, true)
         UiUtils.text(page, R.id.page_subtitle, "Bạn đang xem vai trò ${roles[role].lowercase(Locale.forLanguageTag("vi"))}.")
         UiUtils.text(page, R.id.profile_role, roles[role])
         if (actions.connected) {
-            UiUtils.text(page, R.id.page_subtitle, store.profileName)
+            val contactLine = if (store.profilePhone.isNotBlank()) {
+                "${store.profileName} · ${store.profilePhone}"
+            } else {
+                store.profileName
+            }
+            UiUtils.text(page, R.id.page_subtitle, contactLine)
             UiUtils.text(page, R.id.profile_role_action, "Làm mới dữ liệu")
             UiUtils.click(page, R.id.profile_role_action, onRefresh)
-            UiUtils.visible(page, R.id.profile_guide_action, false)
+            UiUtils.visible(page, R.id.profile_guide_action, true)
+            UiUtils.text(page, R.id.profile_guide_action, "Sửa thông tin liên hệ")
+            UiUtils.click(page, R.id.profile_guide_action, onEditProfile)
             UiUtils.text(page, R.id.profile_reset_action, "Đăng xuất")
             UiUtils.click(page, R.id.profile_reset_action, onSignOut)
             return

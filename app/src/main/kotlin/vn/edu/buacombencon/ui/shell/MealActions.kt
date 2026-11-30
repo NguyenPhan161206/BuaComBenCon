@@ -7,7 +7,6 @@ import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.ScreenData
 import vn.edu.buacombencon.data.RepositoryProvider
 import vn.edu.buacombencon.data.remote.ApiError
-import vn.edu.buacombencon.data.remote.SupabaseRepository
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -31,7 +30,8 @@ internal class MealActions(
         onSuccess: (T) -> Unit
     ) {
         if (progress != null) return
-        progress = AlertDialog.Builder(activity).setMessage("Đang kết nối với Supabase…")
+        val expectedGen = RepositoryProvider.currentGeneration()
+        progress = AlertDialog.Builder(activity).setMessage("Đang kết nối với Supabase...")
             .setCancelable(false).show()
         worker.execute {
             val result = runCatching(task)
@@ -39,9 +39,20 @@ internal class MealActions(
                 if (activity.isDestroyed || activity.isFinishing) return@runOnUiThread
                 progress?.dismiss()
                 progress = null
+                // Ignore late responses from a previous account or signed-out session
+                if (expectedGen != RepositoryProvider.currentGeneration()) return@runOnUiThread
                 result.fold(onSuccess) { failure ->
                     onError(failure as? Exception ?: throw failure)
                 }
+            }
+        }
+    }
+
+    fun runBackground(task: () -> Boolean, onDone: (Boolean) -> Unit) {
+        worker.execute {
+            val ok = runCatching(task).getOrDefault(false)
+            activity.runOnUiThread {
+                if (!activity.isDestroyed && !activity.isFinishing) onDone(ok)
             }
         }
     }
