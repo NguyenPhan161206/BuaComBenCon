@@ -48,6 +48,27 @@ SET self_prepared_supply = GREATEST(
     ), 0)
 );
 
+-- Keep self_prepared_supply in sync when seed.sql, create_campaign, or legacy inserts
+-- create a new campaign with confirmed_supply > 0 without specifying self_prepared_supply
+CREATE OR REPLACE FUNCTION public.sync_campaign_self_prepared_on_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF NEW.self_prepared_supply = 0 AND NEW.confirmed_supply > 0 THEN
+        NEW.self_prepared_supply := NEW.confirmed_supply;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_campaigns_sync_self_prepared ON public.campaigns;
+CREATE TRIGGER trg_campaigns_sync_self_prepared
+    BEFORE INSERT ON public.campaigns
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_campaign_self_prepared_on_insert();
+
 -- Replace old status CHECK constraint on public.commitments
 DO $$
 DECLARE
