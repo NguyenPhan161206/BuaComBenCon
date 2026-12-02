@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.ScreenData
+import vn.edu.buacombencon.domain.model.Commitment
 import vn.edu.buacombencon.domain.model.UserRole
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,7 +15,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-internal class SupabaseRepository(baseUrl: String, private val publishableKey: String) {
+internal class SupabaseRepository(
+    baseUrl: String,
+    private val publishableKey: String,
+    private val onSessionChanged: ((StoredSession) -> Unit)? = null
+) {
     private val base = URL(baseUrl.trim().trimEnd('/'))
     private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
     private var accessToken: String? = null
@@ -22,8 +27,13 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
     private var expiresAt = 0L
     private var serverTime = Instant.EPOCH
     private lateinit var userId: String
-    private lateinit var profileName: String
-    private lateinit var profilePhone: String
+
+    var userEmail: String = ""
+        private set
+    var profileName: String = ""
+        private set
+    var profilePhone: String = ""
+        private set
     lateinit var role: UserRole
         private set
 
@@ -39,19 +49,50 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
     fun signIn(email: String, password: String) {
         val session = JSONObject(request("/auth/v1/token?grant_type=password",
             payload("email" to email, "password" to password), authenticated = false))
-        applySession(session)
-        userId = session.getJSONObject("user").getString("id")
-        val profile = JSONArray(request("/rest/v1/profiles?select=role,full_name,phone&id=eq.${Uri.encode(userId)}", authenticated = true))
-            .optJSONObject(0) ?: throw ApiError("Tài khoản chưa được cấp vai trò.")
-        profileName = profile.getString("full_name")
-        profilePhone = profile.getString("phone")
-        role = when (profile.getString("role")) {
-            "caregiver" -> UserRole.CAREGIVER
-            "coordinator" -> UserRole.COORDINATOR
-            "volunteer" -> UserRole.VOLUNTEER
-            "donor" -> UserRole.DONOR
-            else -> throw ApiError("Vai trò tài khoản không hợp lệ.")
+        val user = session.getJSONObject("user")
+        userId = user.getString("id")
+        userEmail = user.optString("email", email).ifBlank { email }
+        applySession(session, persist = true)
+        loadProfile()
+    }
+
+    @Synchronized
+    fun restoreSession(stored: StoredSession) {
+        accessToken = stored.accessToken
+        refreshToken = stored.refreshToken
+        expiresAt = stored.expiresAt
+        userId = stored.userId
+        userEmail = stored.email
+        loadProfile()
+    }
+
+    @Synchronized
+    fun signOut(): Boolean {
+        val token = accessToken
+        var serverRevoked = false
+        if (!token.isNullOrBlank()) {
+            try {
+                request("/auth/v1/logout?scope=local", body = null, authenticated = true, method = "POST")
+                serverRevoked = true
+            } catch (_: Exception) {
+                serverRevoked = false
+            }
         }
+        accessToken = null
+        refreshToken = null
+        expiresAt = 0L
+        return serverRevoked
+    }
+
+    @Synchronized
+    fun updateMyProfile(fullName: String, phone: String) {
+        val updated = rpc(
+            "update_my_profile",
+            "p_full_name" to fullName.trim(),
+            "p_phone" to phone.trim()
+        )
+        profileName = updated.optString("full_name", fullName.trim())
+        profilePhone = updated.optString("phone", phone.trim())
     }
 
     fun requestPasswordReset(email: String) {
@@ -70,10 +111,11 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
     fun resetPassword(email: String, code: String, newPassword: String) {
         val verified = request("/auth/v1/verify",
             payload("type" to "recovery", "email" to email, "token" to code), authenticated = false)
-        applySession(JSONObject(verified))
+        applySession(JSONObject(verified), persist = false)
         request("/auth/v1/user", payload("password" to newPassword), authenticated = true, method = "PUT")
         accessToken = null
         refreshToken = null
+        expiresAt = 0L
     }
 
     @Synchronized
@@ -81,11 +123,13 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
         val campaigns = rows("/rest/v1/campaigns?select=*&order=event_date.desc,id").map { row ->
             val date = LocalDate.parse(row.getString("event_date"))
             val day = ChronoUnit.DAYS.between(LocalDate.now(zone), date).toInt()
+            val confirmed = row.getInt("confirmed_supply")
             DemoStore.Campaign(row.getString("id"), row.getString("title"), row.getString("meal"), day,
-                row.getInt("confirmed_supply"), row.getString("pickup_time")).apply {
+                confirmed, row.getString("pickup_time")).apply {
                 fixedDate = date
                 pledged = row.getInt("pledged_supply")
                 prepared = row.getInt("prepared_supply")
+                selfPrepared = row.optInt("self_prepared_supply", confirmed)
                 location = row.getString("location")
                 deadline = row.getString("deadline")
                 rules = row.getString("rules")
@@ -117,12 +161,28 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
                     }
                 }
         }
-        val commitments = if (role == UserRole.DONOR)
-            JSONArray(request("/rest/v1/commitments?select=campaign_id,quantity,cadence&order=created_at.desc,id&limit=1",
-                authenticated = true)).optJSONObject(0) else null
+        val commitmentList = if (role == UserRole.DONOR || role == UserRole.COORDINATOR) {
+            rows("/rest/v1/commitments?select=id,campaign_id,donor_name,donor_phone,quantity,confirmed_quantity,cadence,status,review_note,updated_at&order=created_at.desc,id")
+                .map { row ->
+                    Commitment(
+                        id = row.getString("id"),
+                        campaignId = row.getString("campaign_id"),
+                        donorName = row.optString("donor_name"),
+                        donorPhone = row.optString("donor_phone"),
+                        quantity = row.getInt("quantity"),
+                        confirmedQuantity = row.optInt("confirmed_quantity", 0),
+                        cadence = row.optString("cadence", "Theo đợt"),
+                        status = row.optString("status", "PENDING"),
+                        reviewNote = row.optString("review_note"),
+                        updatedAt = row.optString("updated_at")
+                    )
+                }
+        } else emptyList()
+
         return ScreenData().apply {
             this.campaigns.addAll(campaigns)
             this.registrations.addAll(registrations)
+            this.commitments.addAll(commitmentList)
             this.profileName = this@SupabaseRepository.profileName
             this.profilePhone = this@SupabaseRepository.profilePhone
             for ((campaignId, summary) in summaries) {
@@ -133,10 +193,10 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
                     format.format(Instant.parse(times.getString(index)))
                 }
             }
-            commitments?.let { row ->
-                donorPledged = row.getInt("quantity")
-                donorCampaign = row.getString("campaign_id")
-                donorCadence = row.getString("cadence")
+            commitmentList.firstOrNull()?.let { latest ->
+                donorPledged = latest.quantity
+                donorCampaign = latest.campaignId
+                donorCadence = latest.cadence
             }
         }
     }
@@ -145,6 +205,20 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
     fun rpc(name: String, vararg pairs: Pair<String, Any?>): JSONObject {
         val result = request("/rest/v1/rpc/$name", payload(*pairs), authenticated = true)
         return if (result.isBlank() || result == "null") JSONObject() else JSONObject(result)
+    }
+
+    private fun loadProfile() {
+        val profile = JSONArray(request("/rest/v1/profiles?select=role,full_name,phone&id=eq.${Uri.encode(userId)}", authenticated = true))
+            .optJSONObject(0) ?: throw ApiError("Tài khoản chưa được cấp vai trò.")
+        profileName = profile.getString("full_name")
+        profilePhone = profile.getString("phone")
+        role = when (profile.getString("role")) {
+            "caregiver" -> UserRole.CAREGIVER
+            "coordinator" -> UserRole.COORDINATOR
+            "volunteer" -> UserRole.VOLUNTEER
+            "donor" -> UserRole.DONOR
+            else -> throw ApiError("Vai trò tài khoản không hợp lệ.")
+        }
     }
 
     private fun rows(path: String): List<JSONObject> {
@@ -158,17 +232,39 @@ internal class SupabaseRepository(baseUrl: String, private val publishableKey: S
         return result
     }
 
-    private fun applySession(session: JSONObject) {
-        accessToken = session.getString("access_token")
-        refreshToken = session.getString("refresh_token")
-        expiresAt = System.currentTimeMillis() + session.getLong("expires_in") * 1000
+    private fun applySession(session: JSONObject, persist: Boolean = true) {
+        val nextAccess = session.getString("access_token")
+        val nextRefresh = session.getString("refresh_token")
+        val nextExpires = System.currentTimeMillis() + session.getLong("expires_in") * 1000
+        accessToken = nextAccess
+        refreshToken = nextRefresh
+        expiresAt = nextExpires
+        val emailFromSession = session.optJSONObject("user")?.optString("email").orEmpty()
+        if (emailFromSession.isNotBlank()) userEmail = emailFromSession
+
+        if (persist && ::userId.isInitialized) {
+            onSessionChanged?.invoke(
+                StoredSession(
+                    baseUrl = base.toExternalForm(),
+                    publishableKey = publishableKey,
+                    accessToken = nextAccess,
+                    refreshToken = nextRefresh,
+                    expiresAt = nextExpires,
+                    userId = userId,
+                    email = userEmail
+                )
+            )
+        }
     }
 
     private fun bearer(): String {
         if (expiresAt - System.currentTimeMillis() < 30_000) {
             val token = refreshToken ?: throw ApiError("Phiên đăng nhập đã hết hạn.")
-            applySession(JSONObject(request("/auth/v1/token?grant_type=refresh_token",
-                payload("refresh_token" to token), authenticated = false)))
+            applySession(
+                JSONObject(request("/auth/v1/token?grant_type=refresh_token",
+                    payload("refresh_token" to token), authenticated = false)),
+                persist = true
+            )
         }
         return accessToken ?: throw ApiError("Phiên đăng nhập đã hết hạn.")
     }
