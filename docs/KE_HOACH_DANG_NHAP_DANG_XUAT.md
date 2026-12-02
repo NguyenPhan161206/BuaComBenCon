@@ -1,6 +1,6 @@
 # Hoàn thiện đăng nhập và đăng xuất trên Android
 
-Tài liệu này hướng dẫn chi tiết màn đăng nhập, phiên và đăng xuất trong bước 06. Đăng ký, khôi phục mật khẩu và sửa thông tin liên hệ được nghiệm thu cùng bước đó. [Bước 06 · Tài khoản và phiên làm việc](06_KE_HOACH_TAI_KHOAN_VA_PHIEN.md)
+Tài liệu này hướng dẫn chi tiết màn đăng nhập, phiên và đăng xuất trong bước 06. Đăng ký, khôi phục mật khẩu và sửa thông tin liên hệ được nghiệm thu cùng bước đó. [Bước 06 · Tài khoản và phiên làm việc](MVP/06_KE_HOACH_TAI_KHOAN_VA_PHIEN.md)
 
 ## Luồng cần đạt
 
@@ -32,6 +32,6 @@ Ghi commit, thiết bị và kết quả **Android Studio → Run** vào `docs/Q
 
 ## Các việc tiếp theo sau đăng nhập và đăng xuất
 
-1. Hoàn tất sửa thông tin liên hệ và các ca nghiệm thu còn lại của [bước 06](06_KE_HOACH_TAI_KHOAN_VA_PHIEN.md).
-2. Chạy luồng nhận suất [bước 01–05](01_KE_HOACH_DOT_HO_TRO.md#thứ-tự-thực-hiện-bộ-kế-hoạch) trên Android với Supabase local. Luồng phát suất dùng mã ngắn. Công việc quét QR bằng camera được ghi ở bước 05.
-3. Tiếp tục [07. Cam kết và xác nhận nguồn](07_KE_HOACH_CAM_KET_NHA_HAO_TAM.md), rồi [08. Đối chiếu và báo cáo](08_KE_HOACH_DOI_CHIEU_VA_BAO_CAO.md). Chốt kết quả chạy Android và SQL trên localhost trước khi đẩy migration hosted.
+1. Hoàn tất sửa thông tin liên hệ và các ca nghiệm thu còn lại của [bước 06](MVP/06_KE_HOACH_TAI_KHOAN_VA_PHIEN.md).
+2. Chạy luồng nhận suất [bước 01–05](MVP/01_KE_HOACH_DOT_HO_TRO.md#thứ-tự-thực-hiện-bộ-kế-hoạch) trên Android với Supabase local. Luồng phát suất dùng mã ngắn. Công việc quét QR bằng camera được ghi ở bước 05.
+3. Tiếp tục [07. Cam kết và xác nhận nguồn](MVP/07_KE_HOACH_CAM_KET_NHA_HAO_TAM.md), rồi [08. Đối chiếu và báo cáo](MVP/08_KE_HOACH_DOI_CHIEU_VA_BAO_CAO.md). Chốt kết quả chạy Android và SQL trên localhost trước khi đẩy migration hosted.

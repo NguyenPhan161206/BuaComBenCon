@@ -2,7 +2,7 @@
 
 ## Nghiệm thu Kế hoạch 01 · Chuẩn bị đợt hỗ trợ (Nhánh `hao-26/11`)
 
-Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Đợt hỗ trợ mẫu `c2` và luồng tạo đợt mới được đối chiếu đáp ứng đầy đủ tiêu chí nghiệm thu của [01_KE_HOACH_DOT_HO_TRO.md](01_KE_HOACH_DOT_HO_TRO.md).
+Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Đợt hỗ trợ mẫu `c2` và luồng tạo đợt mới được đối chiếu đáp ứng đầy đủ tiêu chí nghiệm thu của [01_KE_HOACH_DOT_HO_TRO.md](MVP/01_KE_HOACH_DOT_HO_TRO.md).
 
 | Hạng mục kiểm tra | Kết quả | Chi tiết đối chiếu |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Đợt h�
 
 ## Nghiệm thu Kế hoạch 02 · Gửi hồ sơ đăng ký (Nhánh `hao-26/11`)
 
-Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Luồng gửi hồ sơ đăng ký của Người chăm sóc và Đăng ký hộ của Điều phối viên đã được nghiệm thu đầy đủ theo [02_KE_HOACH_GUI_HO_SO.md](02_KE_HOACH_GUI_HO_SO.md).
+Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Luồng gửi hồ sơ đăng ký của Người chăm sóc và Đăng ký hộ của Điều phối viên đã được nghiệm thu đầy đủ theo [02_KE_HOACH_GUI_HO_SO.md](MVP/02_KE_HOACH_GUI_HO_SO.md).
 
 | Hạng mục kiểm tra | Kết quả | Chi tiết đối chiếu |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Luồng g
 
 ## Nghiệm thu Kế hoạch 03 · Xét duyệt và phân bổ (Nhánh `hao-26/11`)
 
-Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Luồng xét duyệt điều kiện, phân bổ lần đầu và cấp lại từ danh sách chờ của Điều phối viên đã được nghiệm thu đầy đủ theo [03_KE_HOACH_XET_VA_PHAN_BO.md](03_KE_HOACH_XET_VA_PHAN_BO.md).
+Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Luồng xét duyệt điều kiện, phân bổ lần đầu và cấp lại từ danh sách chờ của Điều phối viên đã được nghiệm thu đầy đủ theo [03_KE_HOACH_XET_VA_PHAN_BO.md](MVP/03_KE_HOACH_XET_VA_PHAN_BO.md).
 
 | Hạng mục kiểm tra | Kết quả | Chi tiết đối chiếu |
 | --- | --- | --- |

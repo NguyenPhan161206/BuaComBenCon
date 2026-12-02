@@ -1,8 +1,8 @@
 # 07. Cam kết của nhà hảo tâm và xác nhận nguồn
 
-**Mục tiêu.** Nhà hảo tâm gửi cam kết và theo dõi kết quả. Điều phối viên xác nhận toàn bộ, xác nhận một phần hoặc từ chối theo từng cam kết. Số có thể phân bổ được tính từ nguồn đã xác nhận và truy được về từng nguồn. [Đặc tả FR07](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr07-cam-kết-của-nhà-hảo-tâm-và-xác-nhận-nguồn)
+**Mục tiêu.** Nhà hảo tâm gửi cam kết và theo dõi kết quả. Điều phối viên xác nhận toàn bộ, xác nhận một phần hoặc từ chối theo từng cam kết. Số có thể phân bổ được tính từ nguồn đã xác nhận và truy được về từng nguồn. [Đặc tả FR07](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr07-cam-kết-của-nhà-hảo-tâm-và-xác-nhận-nguồn)
 
-**Hiện trạng.** App đã gửi được cam kết qua `save_commitment` và tăng số cam kết của đợt. Tab **Cam kết** đọc bản ghi mới nhất. Điều phối viên hiện nhập tổng nguồn xác nhận của đợt. Phần cần làm là danh sách cam kết, xử lý từng cam kết và ghi nguồn tự chuẩn bị riêng. [Màn Nhà hảo tâm](../app/src/main/kotlin/vn/edu/buacombencon/ui/donor/DonorController.kt) · [RPC hiện tại](../supabase/migrations/20261124000003_business_logic_rpcs.sql)
+**Hiện trạng.** App đã gửi được cam kết qua `save_commitment` và tăng số cam kết của đợt. Tab **Cam kết** đọc bản ghi mới nhất. Điều phối viên hiện nhập tổng nguồn xác nhận của đợt. Phần cần làm là danh sách cam kết, xử lý từng cam kết và ghi nguồn tự chuẩn bị riêng. [Màn Nhà hảo tâm](../../app/src/main/kotlin/vn/edu/buacombencon/ui/donor/DonorController.kt) · [RPC hiện tại](../../supabase/migrations/20261124000003_business_logic_rpcs.sql)
 
 ## 1. Chuẩn bị hợp đồng dữ liệu và cách tính
 
@@ -37,4 +37,4 @@ Dùng đợt thử riêng với nguồn ban đầu bằng 0. Nếu tạo qua mà
 | Từ chối và giảm nguồn | Cam kết bị từ chối không còn trong tổng cam kết hiệu lực. Yêu cầu giảm nguồn làm tổng thấp hơn số đã cấp bị từ chối. |
 | Phân quyền và thao tác đồng thời | Nhà hảo tâm chỉ thấy cam kết của mình và không có thao tác xác nhận. Điều phối viên thao tác trong đợt được giao. Hai yêu cầu không tính lặp một nguồn. |
 
-**Hoàn thành khi** nhóm thử được cam kết từ Android, điều phối xác nhận một phần, nhà hảo tâm đọc lại kết quả và số nguồn khớp trong database. Ghi commit, thiết bị và kết quả vào [QA](QA.md#nhánh-mvc-và-supabase).
+**Hoàn thành khi** nhóm thử được cam kết từ Android, điều phối xác nhận một phần, nhà hảo tâm đọc lại kết quả và số nguồn khớp trong database. Ghi commit, thiết bị và kết quả vào [QA](../QA.md#nhánh-mvc-và-supabase).

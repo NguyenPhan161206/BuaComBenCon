@@ -1,6 +1,6 @@
 # 05. Tình nguyện viên kiểm tra mã và xác nhận giao suất
 
-Đầu ra của bước này là một lượt giao được ghi đúng người, đúng đợt và đúng một lần. Dùng mã ngắn đã lấy ở bước 04 và thao tác trong khung phát của đợt. [Bước 04 · Xem mã nhận](04_KE_HOACH_XEM_MA_NHAN.md) · [Đặc tả FR06](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr06-kiểm-tra-mã-và-giao-nhận-tại-điểm-phát)
+Đầu ra của bước này là một lượt giao được ghi đúng người, đúng đợt và đúng một lần. Dùng mã ngắn đã lấy ở bước 04 và thao tác trong khung phát của đợt. [Bước 04 · Xem mã nhận](04_KE_HOACH_XEM_MA_NHAN.md) · [Đặc tả FR06](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr06-kiểm-tra-mã-và-giao-nhận-tại-điểm-phát)
 
 ## Luồng chính trên app
 
@@ -38,6 +38,6 @@ Kết quả sau giao là `RECEIVED`, `is_used = true`, một `handover_id`, đú
 
 - Tách kiểm tra mã qua `verify_ticket` và lưu giao qua `confirm_handover`. Nếu lệch số liệu, đối chiếu ba trạng thái `handovers`, `tickets.is_used` và `registrations.status` trước khi thử lại.
 - Quét QR bằng camera là công việc tiếp theo của FR06. Giữ nhập mã ngắn làm luồng đã có để nghiệm thu và làm phương án khi camera không dùng được.
-- Sau khi cả năm bước đạt, ghi commit, thiết bị, mã đợt, mã hồ sơ và kết quả vào [docs/QA.md](QA.md#nhánh-mvc-và-supabase), rồi chạy lại bộ SQL trên stack local. Dùng lượt giao đã ghi nhận làm đầu vào của báo cáo trong đợt thử có bước 08. Biên bản nghiệm thu toàn bộ các hạng mục dự kiến đưa lên hosted được chốt ở bước 08.
+- Sau khi cả năm bước đạt, ghi commit, thiết bị, mã đợt, mã hồ sơ và kết quả vào [docs/QA.md](../QA.md#nhánh-mvc-và-supabase), rồi chạy lại bộ SQL trên stack local. Dùng lượt giao đã ghi nhận làm đầu vào của báo cáo trong đợt thử có bước 08. Biên bản nghiệm thu toàn bộ các hạng mục dự kiến đưa lên hosted được chốt ở bước 08.
 
 **Hoàn thành khi** cùng hồ sơ từ bước 02 đã đi tới `RECEIVED`, số đã trao tăng đúng một và việc kiểm tra lại mã giữ nguyên số lượt giao. [Tiếp theo · 07. Cam kết nhà hảo tâm](07_KE_HOACH_CAM_KET_NHA_HAO_TAM.md) · [Đầu ra giao suất cho 08. Đối chiếu](08_KE_HOACH_DOI_CHIEU_VA_BAO_CAO.md)

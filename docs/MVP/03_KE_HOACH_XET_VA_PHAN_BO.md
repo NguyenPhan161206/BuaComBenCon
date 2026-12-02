@@ -1,6 +1,6 @@
 # 03. Điều phối viên xét hồ sơ và phân bổ
 
-Đầu ra của bước này là hồ sơ đã xét đủ điều kiện được cấp suất theo thứ tự server, có vé nhận và có lịch sử xét. [Bước 02 · Gửi hồ sơ](02_KE_HOACH_GUI_HO_SO.md) · [Đặc tả FR04](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr04-xét-điều-kiện-phân-bổ-danh-sách-chờ-và-hủy)
+Đầu ra của bước này là hồ sơ đã xét đủ điều kiện được cấp suất theo thứ tự server, có vé nhận và có lịch sử xét. [Bước 02 · Gửi hồ sơ](02_KE_HOACH_GUI_HO_SO.md) · [Đặc tả FR04](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr04-xét-điều-kiện-phân-bổ-danh-sách-chờ-và-hủy)
 
 ## Luồng chính trên app
 
@@ -37,6 +37,6 @@ Chạy trên một đợt thử riêng hoặc trong bộ SQL hồi quy. Giữ v�
 
 - Kiểm tra riêng ba thao tác qua RPC `review_registration`, `allocate_campaign_meals` và `reallocate_meal`. Khi sai thứ tự hoặc số lượng, đối chiếu mốc đủ thông tin, số tiếp nhận, số xác nhận và `allocated_at` trước khi sửa.
 - Trong lượt thử sau bước 07, đối chiếu số đã cấp với tổng xác nhận từ cam kết và nguồn tự chuẩn bị. Số cam kết đang chờ xét chưa làm tăng khả năng cấp. [Bước 07 · Cách tính nguồn](07_KE_HOACH_CAM_KET_NHA_HAO_TAM.md#1-chuẩn-bị-hợp-đồng-dữ-liệu-và-cách-tính)
-- Chạy lại `supabase/tests/01_business_rules_test.sql` với `ON_ERROR_STOP=1` sau khi sửa quy tắc server. Ghi riêng các ca đã chạy qua Android và qua SQL. [Lệnh kiểm thử SQL](HUONG_DAN_TRIEN_KHAI_SUPABASE.md#3-kiểm-tra-xếp-và-giao-suất)
+- Chạy lại `supabase/tests/01_business_rules_test.sql` với `ON_ERROR_STOP=1` sau khi sửa quy tắc server. Ghi riêng các ca đã chạy qua Android và qua SQL. [Lệnh kiểm thử SQL](../HUONG_DAN_TRIEN_KHAI_SUPABASE.md#3-kiểm-tra-xếp-và-giao-suất)
 
-**Hoàn thành:** Đã nghiệm thu trên nhánh `hao-26/11`. Hồ sơ chính đã được cấp suất (`ALLOCATED`), có đúng một vé nhận, hồ sơ vượt chỉ tiêu vào danh sách chờ `WAITING`, và cơ chế cấp lại khi có lượt hủy bảo đảm không vượt quá chỉ tiêu đã xác nhận. [Chi tiết QA](QA.md#nghiệm-thu-kế-hoạch-03--xét-duyệt-và-phân-bổ-nhánh-hao-2611) · [Tiếp theo · 04. Xem trạng thái và mã nhận](04_KE_HOACH_XEM_MA_NHAN.md)
+**Hoàn thành:** Đã nghiệm thu trên nhánh `hao-26/11`. Hồ sơ chính đã được cấp suất (`ALLOCATED`), có đúng một vé nhận, hồ sơ vượt chỉ tiêu vào danh sách chờ `WAITING`, và cơ chế cấp lại khi có lượt hủy bảo đảm không vượt quá chỉ tiêu đã xác nhận. [Chi tiết QA](../QA.md#nghiệm-thu-kế-hoạch-03--xét-duyệt-và-phân-bổ-nhánh-hao-2611) · [Tiếp theo · 04. Xem trạng thái và mã nhận](04_KE_HOACH_XEM_MA_NHAN.md)

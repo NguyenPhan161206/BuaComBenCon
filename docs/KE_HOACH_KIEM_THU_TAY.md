@@ -24,7 +24,7 @@ Checklist dùng bản Android build từ `main` tại `91f0b1b` và kết nối 
 
 Chạy theo thứ tự **06 → 01 → 02 → 03 → 04 → 05 → 07 → 08**. Các ca A giữ cùng mã đợt và cùng hồ sơ qua mọi tài khoản. Ca 04-01 đọc lại trạng thái ngay sau từng lần xét hoặc phân bổ. Báo cáo 08 dùng chính lượt giao của A1. Ca biên B dùng dữ liệu riêng để giữ chuỗi chính liền mạch.
 
-Chuẩn bị giờ tiếp nhận, bổ sung, phân bổ, hạn hủy, chốt cấp lại và khung phát theo **đồng hồ server**. Đợt `c2` của seed chỉ nhận hồ sơ trong 5 phút đầu, vì vậy phù hợp cho lượt thử nhanh. Ca hai phiên cần hai thiết bị hoặc hai emulator, một người có thể mở sẵn hai phiên và thao tác lần lượt sát nhau. Với ca thiếu tài khoản, fixture, mốc giờ hoặc thiết bị, ghi **Bị chặn** kèm lý do. [Hướng dẫn chuẩn bị mốc thử](01_KE_HOACH_DOT_HO_TRO.md)
+Chuẩn bị giờ tiếp nhận, bổ sung, phân bổ, hạn hủy, chốt cấp lại và khung phát theo **đồng hồ server**. Đợt `c2` của seed chỉ nhận hồ sơ trong 5 phút đầu, vì vậy phù hợp cho lượt thử nhanh. Ca hai phiên cần hai thiết bị hoặc hai emulator, một người có thể mở sẵn hai phiên và thao tác lần lượt sát nhau. Với ca thiếu tài khoản, fixture, mốc giờ hoặc thiết bị, ghi **Bị chặn** kèm lý do. [Hướng dẫn chuẩn bị mốc thử](MVP/01_KE_HOACH_DOT_HO_TRO.md)
 
 Ở tài khoản đối chiếu, đọc dữ liệu sau khi **Làm mới dữ liệu** hoặc đăng nhập lại. Mốc server chi tiết, số tiếp nhận và số bản ghi dùng Supabase Studio ở chế độ đọc khi cần đối chiếu thêm. Mỗi ca ghi **Đạt / Không đạt / Bị chặn**, mã đợt, mã hồ sơ hoặc cam kết nếu có, và số hoặc trạng thái thực tế nếu lệch. Ghi commit, thiết bị và môi trường một lần cho cả lượt.
 
@@ -142,13 +142,13 @@ Các ca dưới đây ghi **Chưa hỗ trợ trên bản thử** khi không có 
 
 | Ca và yêu cầu | Tài khoản thao tác | Tài khoản đối chiếu và nơi xem | Dữ liệu mong đợi khi có tính năng |
 | --- | --- | --- | --- |
-| **CT-01 · Cấu hình lịch, điểm phát và đầu mối của đợt** | ĐP1 | G1 · Chi tiết. TN1 · đợt được giao. | Hiển thị đúng từng mốc đã cấu hình, điểm phát và đầu mối thực tế. Bản thử tính mốc từ giờ phát và dùng đầu mối mẫu. |
-| **CT-02 · Đăng ký hộ khi người nhận không có điện thoại** | ĐP1 | ĐP1 · Quản lý đợt. Người nhận đối chiếu tại bàn hỗ trợ. | Hồ sơ lưu phương thức hẹn nhận kết quả tại bàn và có thể chuyển mã sau cấp. Bản thử yêu cầu số liên hệ hợp lệ. |
-| **CT-03 · Thông báo kết quả trong app** | ĐP1 xét, phân bổ, cấp lại hoặc thay đổi lịch. G1 hủy. | Chủ hồ sơ · hộp thông báo và Đăng ký | Thông báo thuộc đúng hồ sơ, nội dung khớp trạng thái hoặc lịch mới. Các ca 04 trên bản thử đối chiếu trạng thái qua danh sách và màn chi tiết. |
-| **CT-04 · Quét QR bằng camera** | TN1 | TN1 · Phát suất. Chủ vé · Đăng ký/Lịch sử. | Quét đúng QR của đợt xác minh được cùng vé như nhập mã ngắn. Kiểm tra mã giữ nguyên số đã giao. Bản thử có hiển thị QR và nhập mã ngắn. |
-| **CT-05 · Đóng đợt, phân loại hồ sơ và chốt báo cáo** | ĐP1 sau giờ phát | ĐP1 · Đối chiếu. Chủ hồ sơ · Lịch sử. TN1 · Phát suất. | Hồ sơ đã cấp nhưng chưa đến nhận thành `NOT_COLLECTED`, hồ sơ còn chờ hoặc treo thành `EXPIRED`, vé chưa dùng bị thu hồi. Chốt lặp giữ một bản chốt. Ví dụ 30 suất chuẩn bị, 29 lượt được cấp, 28 lượt giao thì có 2 suất chưa trao và 1 người không đến. |
-| **CT-06 · Công bố báo cáo và kiểm tra quyền** | ĐP1 công bố, ĐP2 thử thao tác ngoài phạm vi | NH1, NH2 · Kết quả. ĐP1 · Báo cáo. | Trước công bố nhà hảo tâm chưa thấy báo cáo. Sau công bố hai nhà hảo tâm thấy cùng số tổng hợp và ghi chú công khai, dữ liệu người nhận nằm ngoài báo cáo. ĐP2 không được chốt hoặc công bố thay ĐP1. |
-| **CT-07 · Điều chỉnh sau chốt** | ĐP1 | ĐP1 · lịch sử điều chỉnh. NH1 · báo cáo công khai. | Có người sửa, lý do, thời điểm và dữ liệu trước/sau. Bản chốt cũ và lượt giao nguồn còn truy được. |
+| **[CT-01 · Cấu hình lịch, điểm phát và đầu mối của đợt](DEV/CT-01_CAU_HINH_DOT_HO_TRO.md)** | ĐP1 | G1 · Chi tiết. TN1 · đợt được giao. | Hiển thị đúng từng mốc đã cấu hình, điểm phát và đầu mối thực tế. Bản thử tính mốc từ giờ phát và dùng đầu mối mẫu. |
+| **[CT-02 · Đăng ký hộ khi người nhận không có điện thoại](DEV/CT-02_DANG_KY_HO_KHONG_DIEN_THOAI.md)** | ĐP1 | ĐP1 · Quản lý đợt. Người nhận đối chiếu tại bàn hỗ trợ. | Hồ sơ lưu phương thức hẹn nhận kết quả tại bàn và có thể chuyển mã sau cấp. Bản thử yêu cầu số liên hệ hợp lệ. |
+| **[CT-03 · Thông báo kết quả trong app](DEV/CT-03_THONG_BAO_KET_QUA.md)** | ĐP1 xét, phân bổ, cấp lại hoặc thay đổi lịch. G1 hủy. | Chủ hồ sơ · hộp thông báo và Đăng ký | Thông báo thuộc đúng hồ sơ, nội dung khớp trạng thái hoặc lịch mới. Các ca 04 trên bản thử đối chiếu trạng thái qua danh sách và màn chi tiết. |
+| **[CT-04 · Quét QR bằng camera](DEV/CT-04_QUET_QR_GIAO_SUAT.md)** | TN1 | TN1 · Phát suất. Chủ vé · Đăng ký/Lịch sử. | Quét đúng QR của đợt xác minh được cùng vé như nhập mã ngắn. Kiểm tra mã giữ nguyên số đã giao. Bản thử có hiển thị QR và nhập mã ngắn. |
+| **[CT-05 · Đóng đợt, phân loại hồ sơ và chốt báo cáo](DEV/CT-05_DONG_DOT_VA_CHOT_BAO_CAO.md)** | ĐP1 sau giờ phát | ĐP1 · Đối chiếu. Chủ hồ sơ · Lịch sử. TN1 · Phát suất. | Hồ sơ đã cấp nhưng chưa đến nhận thành `NOT_COLLECTED`, hồ sơ còn chờ hoặc treo thành `EXPIRED`, vé chưa dùng bị thu hồi. Chốt lặp giữ một bản chốt. Ví dụ 30 suất chuẩn bị, 29 lượt được cấp, 28 lượt giao thì có 2 suất chưa trao và 1 người không đến. |
+| **[CT-06 · Công bố báo cáo và kiểm tra quyền](DEV/CT-06_CONG_BO_BAO_CAO.md)** | ĐP1 công bố, ĐP2 thử thao tác ngoài phạm vi | NH1, NH2 · Kết quả. ĐP1 · Báo cáo. | Trước công bố nhà hảo tâm chưa thấy báo cáo. Sau công bố hai nhà hảo tâm thấy cùng số tổng hợp và ghi chú công khai, dữ liệu người nhận nằm ngoài báo cáo. ĐP2 không được chốt hoặc công bố thay ĐP1. |
+| **[CT-07 · Điều chỉnh sau chốt](DEV/CT-07_DIEU_CHINH_SAU_CHOT.md)** | ĐP1 | ĐP1 · lịch sử điều chỉnh. NH1 · báo cáo công khai. | Có người sửa, lý do, thời điểm và dữ liệu trước/sau. Bản chốt cũ và lượt giao nguồn còn truy được. |
 
 ## Hồi quy demo trên cùng thiết bị
 

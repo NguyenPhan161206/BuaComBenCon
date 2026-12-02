@@ -1,6 +1,6 @@
 # 04. Người chăm sóc xem trạng thái và mã nhận
 
-Đầu ra của bước này là chủ hồ sơ thấy trạng thái hiện tại, mã nhận và hướng dẫn đến đúng điểm phát. Mã được dùng ở bước 05. [Bước 03 · Xét và phân bổ](03_KE_HOACH_XET_VA_PHAN_BO.md) · [Đặc tả FR05](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr05-theo-dõi-nhận-mã-và-cập-nhật-kết-quả)
+Đầu ra của bước này là chủ hồ sơ thấy trạng thái hiện tại, mã nhận và hướng dẫn đến đúng điểm phát. Mã được dùng ở bước 05. [Bước 03 · Xét và phân bổ](03_KE_HOACH_XET_VA_PHAN_BO.md) · [Đặc tả FR05](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr05-theo-dõi-nhận-mã-và-cập-nhật-kết-quả)
 
 ## Luồng chính trên app
 

@@ -1,6 +1,6 @@
 # 01. Điều phối viên chuẩn bị đợt hỗ trợ
 
-Đầu ra của bước này là một đợt có thể nhận hồ sơ, đủ thông tin công bố, có suất xác nhận và có tình nguyện viên được phân công. Các bước 02–05 dùng cùng mã đợt và cùng hồ sơ để đối chiếu xuyên suốt. [Đặc tả FR02](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr02-công-bố-và-tìm-đợt-hỗ-trợ)
+Đầu ra của bước này là một đợt có thể nhận hồ sơ, đủ thông tin công bố, có suất xác nhận và có tình nguyện viên được phân công. Các bước 02–05 dùng cùng mã đợt và cùng hồ sơ để đối chiếu xuyên suốt. [Đặc tả FR02](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr02-công-bố-và-tìm-đợt-hỗ-trợ)
 
 ## Thứ tự thực hiện bộ kế hoạch
 
@@ -17,7 +17,7 @@ Chuỗi 01–05 dùng nguồn có sẵn của `c2` để thử luồng hiện t�
 
 1. Hoàn tất nghiệm thu phiên và quyền theo bước 06 trước lượt nghiệm thu chính thức. Chạy bản debug bằng **Run** trong Android Studio trên emulator hoặc điện thoại và kết nối Supabase local. Khi thử nhanh phiên bản hiện tại trong lúc làm bước 06, mở **Kết nối Supabase** từ menu demo và ghi đó là lượt thử riêng.
 2. Chuẩn bị ba tài khoản mẫu theo vai trò Điều phối viên, Người chăm sóc và Tình nguyện viên. Nếu dùng chung một thiết bị, đăng xuất và đăng nhập đúng tài khoản ở mỗi bước. Mở Supabase Studio để đối chiếu bằng dữ liệu giả.
-3. Ghi commit của bản app, thiết bị, thời điểm thử, `campaign_id` và sau bước 02 ghi thêm `registration_id`. Giữ hai mã định danh này trong báo cáo QA để theo dõi cùng một hồ sơ qua các bước. [Hướng dẫn dựng localhost và tài khoản mẫu](HUONG_DAN_TRIEN_KHAI_SUPABASE.md)
+3. Ghi commit của bản app, thiết bị, thời điểm thử, `campaign_id` và sau bước 02 ghi thêm `registration_id`. Giữ hai mã định danh này trong báo cáo QA để theo dõi cùng một hồ sơ qua các bước. [Hướng dẫn dựng localhost và tài khoản mẫu](../HUONG_DAN_TRIEN_KHAI_SUPABASE.md)
 
 ## Luồng chính dùng đợt mẫu c2
 
@@ -56,4 +56,4 @@ WHERE id = 'c2';
 4. Đóng tiếp nhận trước hạn. Kiểm tra Người chăm sóc thấy đợt đã đóng. Mở lại khi còn hạn và kiểm tra nút đăng ký xuất hiện. Với đợt hết hạn, server phải từ chối mở lại kênh nhận mới.
 5. Nếu dùng đợt mới cho cả bước 05, chuẩn bị phân công tình nguyện viên trong dữ liệu thử. Bản hiện tại lấy quyền phát từ `campaign_volunteers` và chưa có thao tác phân công trong luồng tạo đợt. Nếu thiếu phân công, tiếp tục chuỗi chính bằng `c2`.
 
-**Hoàn thành:** Đã nghiệm thu trên nhánh `hao-26/11` với mã đợt `c2`, quyền điều phối (`coordinator`), quyền phát suất (`volunteer` trong `campaign_volunteers`), các mốc server, số xác nhận (30) và thực chuẩn bị (30). [Chi tiết QA](QA.md#nghiệm-thu-kế-hoạch-01--chuẩn-bị-đợt-hỗ-trợ-nhánh-hao-2611) · [Tiếp theo · 02. Gửi hồ sơ](02_KE_HOACH_GUI_HO_SO.md)
+**Hoàn thành:** Đã nghiệm thu trên nhánh `hao-26/11` với mã đợt `c2`, quyền điều phối (`coordinator`), quyền phát suất (`volunteer` trong `campaign_volunteers`), các mốc server, số xác nhận (30) và thực chuẩn bị (30). [Chi tiết QA](../QA.md#nghiệm-thu-kế-hoạch-01--chuẩn-bị-đợt-hỗ-trợ-nhánh-hao-2611) · [Tiếp theo · 02. Gửi hồ sơ](02_KE_HOACH_GUI_HO_SO.md)

@@ -1,8 +1,8 @@
 # 08. Chuẩn bị, đối chiếu và báo cáo
 
-**Mục tiêu.** Điều phối viên theo dõi số suất chuẩn bị, đối chiếu lượt giao và chốt đợt. Nhà hảo tâm thấy báo cáo tổng hợp theo phạm vi công bố. Báo cáo giải thích phần suất chưa trao và tách riêng số người không đến nhận. [Đặc tả FR08 và chỉ số báo cáo](DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr08-chuẩn-bị-đối-chiếu-và-báo-cáo)
+**Mục tiêu.** Điều phối viên theo dõi số suất chuẩn bị, đối chiếu lượt giao và chốt đợt. Nhà hảo tâm thấy báo cáo tổng hợp theo phạm vi công bố. Báo cáo giải thích phần suất chưa trao và tách riêng số người không đến nhận. [Đặc tả FR08 và chỉ số báo cáo](../DAC_TA_YEU_CAU_BUA_COM_BEN_CON.md#fr08-chuẩn-bị-đối-chiếu-và-báo-cáo)
 
-**Hiện trạng.** App đã có màn báo cáo, hiển thị số cam kết, xác nhận, thực chuẩn bị, đã trao và chưa trao. Điều phối viên cập nhật được nguồn và số thực chuẩn bị. RPC `campaign_summary` đọc số giao hiện tại và dùng `archived_received` cho đợt lưu trữ. Cần bổ sung thao tác đóng đợt, phân loại hồ sơ còn lại, chốt và công bố báo cáo. [Màn báo cáo](../app/src/main/kotlin/vn/edu/buacombencon/ui/donor/DonorController.kt) · [RPC hiện tại](../supabase/migrations/20261124000003_business_logic_rpcs.sql)
+**Hiện trạng.** App đã có màn báo cáo, hiển thị số cam kết, xác nhận, thực chuẩn bị, đã trao và chưa trao. Điều phối viên cập nhật được nguồn và số thực chuẩn bị. RPC `campaign_summary` đọc số giao hiện tại và dùng `archived_received` cho đợt lưu trữ. Cần bổ sung thao tác đóng đợt, phân loại hồ sơ còn lại, chốt và công bố báo cáo. [Màn báo cáo](../../app/src/main/kotlin/vn/edu/buacombencon/ui/donor/DonorController.kt) · [RPC hiện tại](../../supabase/migrations/20261124000003_business_logic_rpcs.sql)
 
 ## 1. Theo dõi trước và trong buổi phát
 
@@ -34,6 +34,6 @@
 | Chỉnh sau chốt | Thay đổi có lý do, người thực hiện và dấu vết trước/sau. Các lượt giao nguồn và bản chốt trước có thể đối chiếu. |
 | Hồi quy luồng phát và số nguồn | Cập nhật nguồn dưới giới hạn bị từ chối. Xác nhận giao mã cũ sau chốt giữ nguyên số đã trao. |
 
-**Hoàn thành khi** Android hiển thị báo cáo đúng cho từng vai trò và bộ kiểm thử SQL local đạt trên đợt thử. Ghi commit, thiết bị, mã đợt và số đối chiếu vào [QA](QA.md#nhánh-mvc-và-supabase).
+**Hoàn thành khi** Android hiển thị báo cáo đúng cho từng vai trò và bộ kiểm thử SQL local đạt trên đợt thử. Ghi commit, thiết bị, mã đợt và số đối chiếu vào [QA](../QA.md#nhánh-mvc-và-supabase).
 
 Trước khi đẩy migration lên Supabase hosted, chốt các ca Android và SQL trên localhost cho các hạng mục sẽ triển khai. Nếu thay đổi cách tính nguồn hoặc trạng thái hồ sơ, chạy lại các ca phân bổ, xem mã và giao suất của bước 03–05 trên cùng bản migration sẽ đưa lên hosted. [Thứ tự nghiệm thu của bộ kế hoạch](01_KE_HOACH_DOT_HO_TRO.md#thứ-tự-thực-hiện-bộ-kế-hoạch)
