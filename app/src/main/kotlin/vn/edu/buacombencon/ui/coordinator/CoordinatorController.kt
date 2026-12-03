@@ -9,11 +9,11 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import android.widget.TextView
+import java.util.UUID
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.R
+import vn.edu.buacombencon.data.RepositoryProvider
 import vn.edu.buacombencon.ui.shell.MealActions
 import vn.edu.buacombencon.ui.shell.UiUtils
 import vn.edu.buacombencon.ScreenData
@@ -58,7 +58,7 @@ internal class CoordinatorController(
         UiUtils.click(page, R.id.create_action) { onNavigate("create") }
         val list = page.findViewById<LinearLayout>(R.id.campaign_list)
         for (campaign in store.campaigns) {
-            val card = activity.layoutInflater.inflate(R.layout.item_campaign, list, true)
+            val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_campaign, list)
             val date = campaign.date()
             UiUtils.text(card, R.id.campaign_day, date.substring(0, 2))
             UiUtils.text(card, R.id.campaign_month, "THÁNG ${date.substring(3, 5)}")
@@ -90,8 +90,13 @@ internal class CoordinatorController(
             intArrayOf(campaign.confirmed, store.assigned(campaign.id), store.received(campaign))
         )
         UiUtils.text(page, R.id.supply_summary, "Tự chuẩn bị ${campaign.selfPrepared} · Cam kết ${campaign.pledged} · Thực chuẩn bị ${campaign.prepared}")
-        UiUtils.visible(page, R.id.assisted_action, campaign.registrationOpen)
+        val deskDraft = drafts.getBundle("1:assisted:${campaign.id}")?.getBoolean("deskSubmitted") == true
+        UiUtils.visible(page, R.id.assisted_action, campaign.registrationOpen || deskDraft)
         UiUtils.click(page, R.id.assisted_action) { onNavigate("assisted") }
+        UiUtils.visible(page, R.id.edit_schedule_action, actions.connected && !campaign.archived && !campaign.allocated)
+        UiUtils.click(page, R.id.edit_schedule_action) { onNavigate("schedule") }
+        UiUtils.visible(page, R.id.find_appointment_action, actions.connected)
+        UiUtils.click(page, R.id.find_appointment_action) { findAppointment(campaign.id) }
         UiUtils.text(
             page, R.id.toggle_registration_action,
             if (campaign.registrationOpen) "Đóng tiếp nhận đăng ký" else "Mở tiếp nhận đăng ký"
@@ -158,14 +163,22 @@ internal class CoordinatorController(
         val statusFilter = options[listFilter]
         for (registration in store.inCampaign(campaign.id)) {
             if (statusFilter != null && registration.status != statusFilter) continue
-            val card = activity.layoutInflater.inflate(R.layout.item_managed_registration, list, true)
+            val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_managed_registration, list)
             UiUtils.text(card, R.id.registration_name, registration.name)
-            val source = if (registration.assisted) "Đăng ký hộ" else "Tự đăng ký"
+            val source = when {
+                registration.appointmentCode.isNotEmpty() -> "Hẹn tại bàn · ${registration.appointmentCode}"
+                registration.assisted -> "Đăng ký hộ · Điện thoại"
+                else -> "Tự đăng ký"
+            }
             UiUtils.text(card, R.id.registration_meta, "${registration.id} · $source")
             UiUtils.status(card, R.id.registration_status, registration.status)
-            if (registration.note.isNotEmpty()) {
+            val notes = listOfNotNull(
+                registration.appointmentNote.takeIf { it.isNotBlank() }?.let { "Hẹn: $it" },
+                registration.note.takeIf { it.isNotBlank() }
+            )
+            if (notes.isNotEmpty()) {
                 UiUtils.visible(card, R.id.registration_note, true)
-                UiUtils.text(card, R.id.registration_note, registration.note)
+                UiUtils.text(card, R.id.registration_note, notes.joinToString("\n"))
             }
             if (registration.status == DemoStore.PENDING && !registration.reviewed) {
                 if (!registration.complete) {
@@ -196,6 +209,60 @@ internal class CoordinatorController(
             )
         }
         CommitmentReviewSection.render(activity, store, actions, content, campaign, onRenderRequest)
+    }
+
+    private fun findAppointment(campaignId: String) {
+        val remote = RepositoryProvider.remote ?: return
+        actions.reload(remote) { snapshot ->
+            onRenderRequest()
+            showAppointmentLookup(snapshot.inCampaign(campaignId))
+        }
+    }
+
+    private fun showAppointmentLookup(registrations: List<DemoStore.Registration>) {
+        val input = EditText(activity).apply {
+            hint = "Mã HEN-… hoặc họ tên"
+            isSingleLine = true
+        }
+        val dialog = AlertDialog.Builder(activity).setTitle("Tra hồ sơ tại bàn")
+            .setView(input).setNegativeButton("Đóng", null).setPositiveButton("Tra cứu", null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val query = input.text.toString().trim().replace(Regex("\\s+"), " ")
+            if (query.isBlank()) {
+                input.error = "Nhập mã hẹn hoặc họ tên."
+                return@setOnClickListener
+            }
+            val lookupCode = query.startsWith("HEN-", ignoreCase = true)
+            val results = registrations.filter {
+                it.appointmentCode.isNotEmpty() &&
+                    if (lookupCode) it.appointmentCode.equals(query, ignoreCase = true)
+                    else it.name.equals(query, ignoreCase = true)
+            }
+            when {
+                results.isEmpty() -> input.error = "Không tìm thấy hồ sơ tại bàn trong đợt này."
+                lookupCode && results.size == 1 -> {
+                    dialog.dismiss()
+                    openAppointment(results.single())
+                }
+                else -> {
+                    dialog.dismiss()
+                    AlertDialog.Builder(activity).setTitle("Chọn hồ sơ theo mã hẹn")
+                        .setItems(results.map { "${it.name} · ${it.appointmentCode}" }.toTypedArray()) { _, position ->
+                            openAppointment(results[position])
+                        }.setNegativeButton("Đóng", null).show()
+                }
+            }
+        }
+    }
+
+    private fun openAppointment(registration: DemoStore.Registration) {
+        val dialog = AlertDialog.Builder(activity).setTitle(registration.name)
+            .setMessage("${registration.appointmentCode}\n${DemoStore.statusLabel(registration.status)}\n\n${registration.appointmentNote}")
+            .setNegativeButton("Đóng", null)
+        if (registration.status == DemoStore.ALLOCATED && registration.code.isNotBlank()) {
+            dialog.setPositiveButton("Xem mã nhận suất") { _, _ -> onOpenTicket(registration) }
+        }
+        dialog.show()
     }
 
     private fun reviewRegistration(registration: DemoStore.Registration) {
@@ -269,6 +336,10 @@ internal class CoordinatorController(
 }
 
     fun renderCreateCampaign(onCreated: (String) -> Unit) {
+        if (actions.connected) {
+            renderSchedule(null, onCreated)
+            return
+        }
         val page = activity.layoutInflater.inflate(R.layout.screen_create, content, true)
         val title = bindField(page, R.id.create_title, "title", "")
         val offset = bindField(page, R.id.create_day, "day", "1")
@@ -280,10 +351,6 @@ internal class CoordinatorController(
             "Mỗi người chăm sóc 1 suất; hồ sơ đủ điều kiện được sắp xếp theo thứ tự đăng ký."
         )
         val meal = bindSpinner(page, R.id.create_meal, "meal", arrayOf("Bữa trưa", "Bữa chiều"))
-        if (actions.connected) {
-            deadline.isEnabled = false
-            deadline.setText("Đóng nhận hồ sơ mới trước giờ phát 2 tiếng")
-        }
         UiUtils.click(page, R.id.submit_create) {
             if (title.text.toString().trim().length < 3) {
                 title.error = "Nhập tên đợt hỗ trợ"
@@ -312,33 +379,31 @@ internal class CoordinatorController(
             campaign.registrationOpen = true
             campaign.deadline = deadline.text.toString().trim()
             campaign.rules = rules.text.toString().trim()
-            fun done(id: String) {
-                drafts.remove(draftKey())
-                fields.clear()
-                spinners.clear()
-                onCreated(id)
-            }
-            if (actions.connected) {
-                val times = campaign.time.split(Regex("""\s*[-–]\s*"""), limit = 2)
-                val start = times.firstOrNull()?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-                val end = times.getOrNull(1)?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-                if (start == null || end == null || end <= start) {
-                    time.error = "Nhập khung giờ HH:mm – HH:mm trong cùng ngày."
-                    return@click
-                }
-                val date = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(day.toLong())
-                actions.action("create_campaign", "p_title" to campaign.title, "p_meal" to campaign.meal,
-                    "p_date" to date.toString(), "p_pickup_start" to start.toString(), "p_pickup_end" to end.toString(),
-                    "p_location" to campaign.location, "p_rules" to campaign.rules, "p_confirmed" to quantity,
-                    "p_volunteer_id" to "33333333-3333-3333-3333-333333333333") {
-                    done(it.getString("id"))
-                }
-            } else {
-                store.campaigns.add(0, campaign)
-                (store as DemoStore).save()
-                done(campaign.id)
-            }
+            store.campaigns.add(0, campaign)
+            (store as DemoStore).save()
+            clearDraft()
+            onCreated(campaign.id)
         }
+    }
+
+    fun renderSchedule(campaignId: String?, onSaved: (String) -> Unit) {
+        val key = draftKey()
+        val draft = drafts.getBundle(key) ?: Bundle().also { drafts.putBundle(key, it) }
+        CampaignScheduleForm(activity, actions, content, draft, fields, spinners)
+            .render(campaignId?.let(store::campaign), onReload = {
+                clearDraft()
+                onRenderRequest()
+            }) { id ->
+                clearDraft()
+                onSaved(id)
+            }
+    }
+
+    private fun clearDraft() {
+        drafts.remove(draftKey())
+        fields.clear()
+        spinners.clear()
+        setConsent(null)
     }
 
     fun renderAssistedForm(campaignId: String, onRegistered: (String) -> Unit) {
@@ -349,18 +414,36 @@ internal class CoordinatorController(
         val name = bindField(form, R.id.input_name, "name", "")
         val phone = bindField(form, R.id.input_phone, "phone", "")
         val note = bindField(form, R.id.input_note, "note", "")
+        val draft = drafts.getBundle(draftKey()) ?: Bundle().also { drafts.putBundle(draftKey(), it) }
+        val desk = form.findViewById<CheckBox>(R.id.desk_pickup)
+        UiUtils.visible(form, R.id.desk_pickup, actions.connected)
+        desk.isChecked = actions.connected && draft.getBoolean("deskPickup")
         val consentBox = form.findViewById<CheckBox>(R.id.consent)
         setConsent(consentBox)
-        consentBox.text = "Tôi đã trao đổi với người chăm sóc và được đồng ý ghi nhận thông tin liên hệ."
-        drafts.getBundle(draftKey())?.let { consentBox.isChecked = it.getBoolean("consent") }
+        val phonePrivacy = form.findViewById<TextView>(R.id.form_privacy).text
+        fun updateMethod(atDesk: Boolean) {
+            UiUtils.visible(form, R.id.phone_label, !atDesk)
+            UiUtils.visible(form, R.id.input_phone, !atDesk)
+            UiUtils.text(form, R.id.form_note_label, if (atDesk) "Nơi và giờ hẹn tại bàn *" else "Ghi chú cho người tổ chức")
+            note.hint = if (atDesk) "Nhập tên bàn, ngày và giờ hẹn" else "Không nhập thông tin bệnh án của trẻ"
+            form.findViewById<TextView>(R.id.form_privacy).text = if (atDesk)
+                "Dặn người nhận giữ mã hẹn và quay lại bàn hỗ trợ để nhận kết quả và mã nhận suất." else phonePrivacy
+            consentBox.text = if (atDesk) "Người nhận đồng ý ghi hồ sơ và quay lại bàn hỗ trợ theo hẹn."
+                else "Tôi đã trao đổi với người chăm sóc và được đồng ý ghi nhận thông tin liên hệ."
+        }
+        consentBox.isChecked = draft.getBoolean("consent")
+        updateMethod(desk.isChecked)
+        desk.setOnCheckedChangeListener { _, checked ->
+            draft.putBoolean("deskPickup", checked)
+            consentBox.isChecked = false
+            updateMethod(checked)
+        }
         val incomplete = form.findViewById<CheckBox>(R.id.incomplete_registration)
         UiUtils.visible(form, R.id.incomplete_registration, true)
-        incomplete.isChecked = drafts.getBundle(draftKey())?.getBoolean("incomplete") ?: false
-        incomplete.setOnCheckedChangeListener { _, checked ->
-            val draft = drafts.getBundle(draftKey()) ?: Bundle()
-            draft.putBoolean("incomplete", checked)
-            drafts.putBundle(draftKey(), draft)
-        }
+        incomplete.isChecked = draft.getBoolean("incomplete")
+        incomplete.setOnCheckedChangeListener { _, checked -> draft.putBoolean("incomplete", checked) }
+        val requestId = draft.getString("deskRequestId") ?: UUID.randomUUID().toString()
+        draft.putString("deskRequestId", requestId)
 
         UiUtils.click(form, R.id.submit_form) {
             val nameVal = name.text.toString().trim()
@@ -370,7 +453,7 @@ internal class CoordinatorController(
                 return@click
             }
             val cleanPhone = phoneVal.replace(Regex("[\\s.-]"), "")
-            if (!cleanPhone.matches(Regex("(0[0-9]{9}|\\+84[0-9]{9})"))) {
+            if (!desk.isChecked && !cleanPhone.matches(Regex("(0[0-9]{9}|\\+84[0-9]{9})"))) {
                 phone.error = "Nhập số gồm 10 chữ số bắt đầu bằng 0 hoặc +84"
                 return@click
             }
@@ -378,12 +461,28 @@ internal class CoordinatorController(
                 UiUtils.info(activity, "Cần sự đồng ý", "Vui lòng đọc và đồng ý phần cung cấp thông tin trước khi gửi.")
                 return@click
             }
-            actions.register(campaign.id, nameVal, cleanPhone, note.text.toString().trim(),
-                assisted = true, complete = !incomplete.isChecked) { id ->
-                drafts.remove(draftKey())
-                fields.clear()
-                setConsent(null)
+            val noteValue = note.text.toString().trim()
+            fun done(id: String) {
+                clearDraft()
                 onRegistered(id)
+            }
+            if (desk.isChecked) {
+                if (noteValue.isBlank()) {
+                    note.error = "Nhập địa điểm và thời gian hẹn."
+                    note.requestFocus()
+                    return@click
+                }
+                draft.putBoolean("deskSubmitted", true)
+                actions.action("create_assisted_desk_registration", "p_campaign_id" to campaign.id,
+                    "p_recipient_name" to nameVal, "p_appointment_note" to noteValue, "p_consent" to true,
+                    "p_is_complete" to !incomplete.isChecked, "p_request_id" to requestId) {
+                    done(it.getString("id"))
+                    UiUtils.info(activity, "Mã hẹn: ${it.getString("appointment_code")}",
+                        "Hẹn người nhận quay lại bàn hỗ trợ.\n$noteValue")
+                }
+            } else {
+                actions.register(campaign.id, nameVal, cleanPhone, noteValue,
+                    assisted = true, complete = !incomplete.isChecked, onRegistered = ::done)
             }
         }
     }

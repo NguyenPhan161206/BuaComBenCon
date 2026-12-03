@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:layout_marginTop="12dp">
+    <TextView android:id="@+id/schedule_field_label" style="@style/Body"
+        android:textColor="@color/ink" />
+    <vn.edu.buacombencon.UiEditText style="@style/UiInput" android:id="@+id/schedule_field_input"
+        android:layout_marginTop="4dp" android:saveEnabled="false" />
+    <TextView android:id="@+id/schedule_field_error" style="@style/Body"
+        android:textColor="@color/ui_orange" android:accessibilityLiveRegion="polite"
+        android:visibility="gone" />
+</LinearLayout>

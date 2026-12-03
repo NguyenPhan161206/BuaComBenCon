@@ -1,5 +1,7 @@
 package vn.edu.buacombencon
 
+import vn.edu.buacombencon.domain.model.CampaignSchedule
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +51,10 @@ class DemoStore(context: Context) : ScreenData() {
         var archivedReceived = 0
         var fixedDate: LocalDate? = null
         var allocated = false
+        var schedule: CampaignSchedule? = null
+        var updatedAt = ""
+        var contactName = ""
+        var contactDetails = ""
         val volunteers = mutableListOf("33333333-3333-3333-3333-333333333333")
 
         fun date(): String {
@@ -79,6 +85,8 @@ class DemoStore(context: Context) : ScreenData() {
         var complete = true
         var completionOrder: Long? = null
         var note = ""
+        var appointmentCode = ""
+        var appointmentNote = ""
     }
 
     private val prefs = context.getSharedPreferences("ui_demo_v1", Context.MODE_PRIVATE)

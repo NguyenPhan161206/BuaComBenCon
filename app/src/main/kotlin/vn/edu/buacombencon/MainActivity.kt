@@ -23,6 +23,7 @@ import vn.edu.buacombencon.data.remote.SupabaseConfig
 import vn.edu.buacombencon.data.remote.SupabaseRepository
 import vn.edu.buacombencon.ui.account.AccountController
 import vn.edu.buacombencon.ui.caregiver.CaregiverController
+import vn.edu.buacombencon.ui.caregiver.NotificationInbox
 import vn.edu.buacombencon.ui.coordinator.CoordinatorController
 import vn.edu.buacombencon.ui.donor.DonorController
 import vn.edu.buacombencon.ui.shell.MealActions
@@ -73,6 +74,14 @@ open class MainActivity : Activity() {
     private lateinit var data: ScreenData
     private lateinit var actions: MealActions
     private var remoteLoaded = false
+    private val notificationInbox by lazy {
+        NotificationInbox(this, actions, content, ::render) { snapshot, registration ->
+            snapshot.registrations.removeAll { it.id == registration.id }
+            snapshot.registrations.add(registration)
+            setSnapshot(snapshot)
+            openTicket(registration)
+        }
+    }
 
     // Controllers
     private lateinit var caregiverController: CaregiverController
@@ -229,6 +238,7 @@ open class MainActivity : Activity() {
                     campaignId = target.substringAfter("detail:")
                     go("detail")
                 } else {
+                    if (target == "notifications") notificationInbox.reset()
                     go(target)
                 }
             },
@@ -677,6 +687,7 @@ open class MainActivity : Activity() {
     }
 
     private fun clearNavigation() {
+        notificationInbox.reset()
         fields.clear()
         spinners.clear()
         drafts.clear()
@@ -760,13 +771,14 @@ open class MainActivity : Activity() {
             UiUtils.empty(layoutInflater, content, "Chưa tải được dữ liệu", "Chọn Làm mới ở menu tài khoản.")
             return
         }
-        if (actions.connected && data.campaigns.isEmpty() && screen != "create" && tab != 3) {
+        if (actions.connected && data.campaigns.isEmpty() && screen !in setOf("create", "notifications") &&
+            !(role == 0 && screen == "tab" && tab == 1) && tab != 3) {
             UiUtils.empty(layoutInflater, content, "Chưa có đợt hỗ trợ", "Các đợt trong phạm vi của bạn sẽ xuất hiện ở đây.")
             if (role == 1) coordinatorController.renderCampaigns()
             return
         }
         if (actions.connected && data.campaigns.none { it.id == campaignId } && data.campaigns.isNotEmpty()) {
-            if (screen in setOf("detail", "form", "assisted", "manage", "pledge")) {
+            if (screen in setOf("detail", "form", "assisted", "manage", "schedule", "pledge")) {
                 screen = "tab"
                 back.clear()
                 UiUtils.toast(this, "Đợt này không còn trong phạm vi truy cập.")
@@ -793,6 +805,7 @@ open class MainActivity : Activity() {
             }
             "success" -> success()
             "ticket" -> caregiverController.renderTicket(registrationId)
+            "notifications" -> if (role == 0 && actions.connected) notificationInbox.render() else renderTab()
             "manage" -> coordinatorController.renderManage(campaignId, listFilter) {
                 listFilter = it
                 render()
@@ -804,6 +817,7 @@ open class MainActivity : Activity() {
                 hideKeyboard()
                 render()
             }
+            "schedule" -> coordinatorController.renderSchedule(campaignId) { navigateBack() }
             "pledge" -> donorController.renderPledge(campaignId)
             else -> renderTab()
         }
@@ -890,6 +904,9 @@ open class MainActivity : Activity() {
         val page = layoutInflater.inflate(R.layout.screen_success, content, true)
         UiUtils.text(page, R.id.success_campaign, campaign.title)
         UiUtils.text(page, R.id.success_date, "${campaign.date()} · 1 suất ăn")
+        if (registration.appointmentCode.isNotEmpty()) {
+            UiUtils.text(page, R.id.page_subtitle, "Mã hẹn: ${registration.appointmentCode}\n${registration.appointmentNote}")
+        }
         UiUtils.text(
             page, R.id.success_action,
             if (role == 1) "Về danh sách để sắp xếp" else "Theo dõi đăng ký"

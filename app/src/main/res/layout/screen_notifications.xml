@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView style="@style/Title" android:text="Thông báo" />
+    <TextView android:id="@+id/notification_unread_count" style="@style/Body"
+        android:accessibilityLiveRegion="polite" android:layout_marginTop="8dp" />
+    <vn.edu.buacombencon.UiButton android:id="@+id/reload_notifications"
+        style="@style/UiSecondaryButton" android:text="Làm mới thông báo" />
+    <LinearLayout android:id="@+id/notification_list" android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <vn.edu.buacombencon.UiButton android:id="@+id/more_notifications"
+        style="@style/UiSecondaryButton" android:text="Xem thêm" android:visibility="gone" />
+</LinearLayout>

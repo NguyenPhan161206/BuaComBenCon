@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView android:id="@+id/page_title" style="@style/Title" />
+    <TextView style="@style/Body" android:text="Ngày và giờ Việt Nam (UTC+7)"
+        android:layout_marginTop="8dp" />
+
+    <LinearLayout android:id="@+id/campaign_identity_fields"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <Spinner android:id="@+id/create_meal" style="@style/UiSpinner"
+            android:contentDescription="Loại bữa" />
+        <LinearLayout android:id="@+id/campaign_identity_inputs"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/schedule_fields"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <vn.edu.buacombencon.UiButton android:id="@+id/submit_create"
+        style="@style/UiPrimaryButton" android:layout_marginTop="16dp" />
+    <vn.edu.buacombencon.UiButton android:id="@+id/reload_schedule_action"
+        style="@style/UiSecondaryButton" android:text="Tải lại lịch đã lưu" android:visibility="gone" />
+</LinearLayout>

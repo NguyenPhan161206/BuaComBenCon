@@ -7,6 +7,7 @@ import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.ScreenData
 import vn.edu.buacombencon.data.RepositoryProvider
 import vn.edu.buacombencon.data.remote.ApiError
+import vn.edu.buacombencon.data.remote.SupabaseRepository
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -71,6 +72,13 @@ internal class MealActions(
                 UiUtils.info(activity, "Đã lưu trên Supabase", "Chưa tải được dữ liệu mới. Hãy dùng nút Làm mới.")
             }
             onSuccess(result)
+        }
+    }
+
+    fun reload(remote: SupabaseRepository, onDone: (ScreenData) -> Unit) {
+        run({ remote.snapshot() }) { snapshot ->
+            update(snapshot)
+            onDone(snapshot)
         }
     }
 

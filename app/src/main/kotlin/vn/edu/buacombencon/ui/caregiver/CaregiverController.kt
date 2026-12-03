@@ -78,7 +78,7 @@ internal class CaregiverController(
     }
 
     private fun renderCampaignCard(parent: LinearLayout, campaign: DemoStore.Campaign) {
-        val card = activity.layoutInflater.inflate(R.layout.item_campaign, parent, true)
+        val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_campaign, parent)
         val date = campaign.date()
         UiUtils.text(card, R.id.campaign_day, date.substring(0, 2))
         UiUtils.text(card, R.id.campaign_month, "THÁNG ${date.substring(3, 5)}")
@@ -95,7 +95,7 @@ internal class CaregiverController(
         UiUtils.text(card, R.id.campaign_status, status)
         UiUtils.text(card, R.id.campaign_action, "Xem chi tiết  →")
         UiUtils.click(card, R.id.campaign_action) {
-            onNavigate("detail:$campaign.id")
+            onNavigate("detail:${campaign.id}")
         }
     }
 
@@ -109,16 +109,17 @@ internal class CaregiverController(
         UiUtils.text(page, R.id.detail_date, "${campaign.dayLabel()} · ${campaign.date()}")
         UiUtils.text(page, R.id.detail_time, campaign.time)
         UiUtils.text(page, R.id.detail_location, campaign.location)
-        UiUtils.text(
-            page, R.id.detail_registration_info,
-            "Hạn đăng ký: ${campaign.deadline}.\nĐơn vị tổ chức: Nhóm hỗ trợ An Tâm (mẫu).\nSố suất xác nhận cung cấp: ${campaign.confirmed}."
-        )
+        val schedule = campaign.schedule?.display() ?: "Hạn đăng ký: ${campaign.deadline}"
+        val contact = when {
+            campaign.contactName.isNotBlank() -> "${campaign.contactName}\n${campaign.contactDetails}"
+            actions.connected -> "Chưa có thông tin đầu mối."
+            else -> "Bàn điều phối tại điểm phát An Tâm (mẫu)."
+        }
+        UiUtils.text(page, R.id.detail_registration_info,
+            "$schedule\n\nĐầu mối: $contact\nSố suất xác nhận cung cấp: ${campaign.confirmed}.")
         UiUtils.text(page, R.id.detail_rules, campaign.rules)
         UiUtils.click(page, R.id.contact_action) {
-            UiUtils.info(
-                activity, "Đầu mối hỗ trợ",
-                "Bàn điều phối tại điểm phát An Tâm (mẫu). Chưa có số điện thoại thật được xác nhận."
-            )
+            UiUtils.info(activity, "Đầu mối hỗ trợ", contact)
         }
         val reg = store.mine(campaign.id)
         when {
@@ -167,6 +168,8 @@ internal class CaregiverController(
 
     fun renderMyRegistrations(filter: Int, onFilterChange: (Int) -> Unit) {
         val page = activity.layoutInflater.inflate(R.layout.screen_my_registrations, content, true)
+        UiUtils.visible(page, R.id.open_notifications, actions.connected)
+        UiUtils.click(page, R.id.open_notifications) { onNavigate("notifications") }
         val filters = page.findViewById<LinearLayout>(R.id.registration_filters)
         val list = page.findViewById<LinearLayout>(R.id.registration_list)
         UiUtils.chip(activity.layoutInflater, filters, "Hiện tại", filter != 9) { onFilterChange(0) }
@@ -177,7 +180,7 @@ internal class CaregiverController(
             val campaign = store.campaign(registration.campaignId)
             val history = campaign.archived || registration.status == DemoStore.RECEIVED || registration.status == DemoStore.CANCELLED
             if ((filter == 9) != history) continue
-            val card = activity.layoutInflater.inflate(R.layout.item_my_registration, list, true)
+            val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_my_registration, list)
             UiUtils.status(card, R.id.registration_status, registration.status)
             UiUtils.text(card, R.id.registration_title, campaign.title)
             UiUtils.text(card, R.id.registration_time, "${campaign.date()} · ${campaign.time}")

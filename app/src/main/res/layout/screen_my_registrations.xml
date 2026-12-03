@@ -27,6 +27,9 @@
         android:textColor="@color/muted"
         android:fontFamily="sans-serif"
         android:layout_marginTop="12dp" />
+    <vn.edu.buacombencon.UiButton android:id="@+id/open_notifications"
+        style="@style/UiSecondaryButton" android:text="Thông báo"
+        android:layout_marginTop="10dp" android:visibility="gone" />
     <View
         android:layout_width="1px"
         android:layout_height="24dp"

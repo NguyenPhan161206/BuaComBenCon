@@ -137,6 +137,12 @@
         android:id="@+id/assisted_action"
         android:text="+  Đăng ký hộ người chăm sóc" />
     <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton" android:id="@+id/edit_schedule_action"
+        android:text="Sửa lịch và điểm phát" android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton" android:id="@+id/find_appointment_action"
+        android:text="Tra hồ sơ tại bàn" android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton"
         android:id="@+id/toggle_registration_action"
         android:text="Đóng tiếp nhận đăng ký" />

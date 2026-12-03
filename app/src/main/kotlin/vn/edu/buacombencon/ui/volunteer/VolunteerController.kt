@@ -32,6 +32,9 @@ internal class VolunteerController(
         val page = activity.layoutInflater.inflate(R.layout.screen_distribution, content, true)
         val selected = onChooseCampaign(page, false) ?: return
         val campaign = store.campaign(selected)
+        if (actions.connected) {
+            UiUtils.text(page, R.id.page_subtitle, "${campaign.date()} · ${campaign.time}\n${campaign.location}")
+        }
         val received = store.received(campaign)
         UiUtils.metrics(
             page, arrayOf("Thực chuẩn bị", "Đã trao", "Chưa trao"),
@@ -152,14 +155,14 @@ internal class VolunteerController(
         val list = page.findViewById<LinearLayout>(R.id.handed_over_list)
         if (actions.connected) {
             for (time in store.handoverTimes[campaign.id].orEmpty()) {
-                val card = activity.layoutInflater.inflate(R.layout.item_handed_over, list, true)
+                val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_handed_over, list)
                 UiUtils.text(card, R.id.recipient_name, "Đã giao 1 suất")
                 UiUtils.text(card, R.id.recipient_code, time)
             }
         }
         for (registration in store.inCampaign(campaign.id)) {
             if (registration.status != DemoStore.RECEIVED) continue
-            val card = activity.layoutInflater.inflate(R.layout.item_handed_over, list, true)
+            val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_handed_over, list)
             UiUtils.text(card, R.id.recipient_name, registration.name)
             UiUtils.text(card, R.id.recipient_code, "${registration.code} · Đã dùng · 1 suất")
         }

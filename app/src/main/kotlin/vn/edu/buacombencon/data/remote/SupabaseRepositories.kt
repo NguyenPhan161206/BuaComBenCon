@@ -5,8 +5,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.ScreenData
+import vn.edu.buacombencon.domain.model.CampaignSchedule
 import vn.edu.buacombencon.domain.model.Commitment
+import vn.edu.buacombencon.domain.model.MealNotification
+import vn.edu.buacombencon.domain.model.ScheduleMilestone
 import vn.edu.buacombencon.domain.model.UserRole
+import vn.edu.buacombencon.domain.model.parseServerTimestamp
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -137,8 +141,12 @@ internal class SupabaseRepository(
                 archived = row.getBoolean("is_archived")
                 archivedReceived = row.getInt("archived_received")
                 registrationOpen = !archived && row.getBoolean("is_registration_open") &&
-                    serverTime.isBefore(Instant.parse(row.getString("registration_closes_at")))
+                    serverTime.isBefore(parseServerTimestamp(row.getString("registration_closes_at")))
                 allocated = !row.isNull("allocated_at")
+                schedule = row.toSchedule()
+                updatedAt = row.getString("updated_at")
+                contactName = row.optionalText("contact_name")
+                contactDetails = row.optionalText("contact_details")
             }
         }
         val summaries = if (role == UserRole.VOLUNTEER) campaigns.filterNot { it.archived }.associate { campaign ->
@@ -148,18 +156,7 @@ internal class SupabaseRepository(
             val tickets = rows("/rest/v1/tickets?select=registration_id,ticket_code,is_used,is_revoked&order=registration_id")
                 .associateBy { it.getString("registration_id") }
             rows("/rest/v1/registrations?select=*&order=completed_info_at.asc.nullslast,queue_number.asc")
-                .map { row ->
-                    DemoStore.Registration(row.getString("id"), row.getString("campaign_id"),
-                        row.getString("recipient_name"), row.getString("phone"), row.optString("user_id") == userId,
-                        row.getBoolean("is_assisted"), row.getString("status")).apply {
-                        note = row.getString("note")
-                        reviewed = !row.isNull("is_approved")
-                        complete = !row.isNull("completed_info_at")
-                        val ticket = tickets[id]
-                        code = ticket?.takeUnless { it.getBoolean("is_used") || it.getBoolean("is_revoked") }
-                            ?.getString("ticket_code").orEmpty()
-                    }
-                }
+                .map { row -> registration(row, tickets[row.getString("id")]) }
         }
         val commitmentList = if (role == UserRole.DONOR || role == UserRole.COORDINATOR) {
             rows("/rest/v1/commitments?select=id,campaign_id,donor_name,donor_phone,quantity,confirmed_quantity,cadence,status,review_note,updated_at&order=created_at.desc,id")
@@ -200,6 +197,51 @@ internal class SupabaseRepository(
             }
         }
     }
+
+    @Synchronized
+    fun notificationPage(after: MealNotification? = null): List<MealNotification> {
+        val cursor = after?.let {
+            val timestamp = Uri.encode(it.createdAt)
+            "&or=(created_at.lt.$timestamp,and(created_at.eq.$timestamp,id.lt.${Uri.encode(it.id)}))"
+        }.orEmpty()
+        val result = JSONArray(request("/rest/v1/notifications?select=*&order=created_at.desc,id.desc&limit=$NOTIFICATION_PAGE_SIZE$cursor",
+            authenticated = true))
+        return List(result.length()) { index ->
+            val row = result.getJSONObject(index)
+            val schedule = row.optJSONObject("schedule")
+            MealNotification(row.getString("id"), row.getString("registration_id"), row.getString("campaign_title"),
+                row.getString("event_type"), row.getString("created_at"), row.isNull("read_at"),
+                schedule?.getString("location"), schedule?.toSchedule())
+        }
+    }
+
+    @Synchronized
+    fun myRegistration(id: String): DemoStore.Registration {
+        val encodedId = Uri.encode(id)
+        val row = rows("/rest/v1/registrations?select=*,tickets(ticket_code,is_used,is_revoked)&id=eq.$encodedId&user_id=eq.${Uri.encode(userId)}")
+            .singleOrNull() ?: throw ApiError("Hồ sơ không còn trong tài khoản này.")
+        val ticket = row.optJSONObject("tickets") ?: row.optJSONArray("tickets")?.optJSONObject(0)
+        return registration(row, ticket)
+    }
+
+    private fun registration(row: JSONObject, ticket: JSONObject?) =
+        DemoStore.Registration(row.getString("id"), row.getString("campaign_id"),
+            row.getString("recipient_name"), row.optionalText("phone"), row.optString("user_id") == userId,
+            row.getBoolean("is_assisted"), row.getString("status")).apply {
+            note = row.getString("note")
+            reviewed = !row.isNull("is_approved")
+            complete = !row.isNull("completed_info_at")
+            appointmentCode = row.optionalText("appointment_code")
+            appointmentNote = row.optionalText("appointment_note")
+            code = ticket?.takeUnless { it.getBoolean("is_used") || it.getBoolean("is_revoked") }
+                ?.getString("ticket_code").orEmpty()
+        }
+
+    private fun JSONObject.optionalText(key: String): String = if (isNull(key)) "" else getString(key)
+
+    private fun JSONObject.toSchedule() = CampaignSchedule(
+        ScheduleMilestone.entries.associateWith { parseServerTimestamp(getString(it.column)) }
+    )
 
     @Synchronized
     fun rpc(name: String, vararg pairs: Pair<String, Any?>): JSONObject {
@@ -304,6 +346,10 @@ internal class SupabaseRepository(
 
     private fun payload(vararg pairs: Pair<String, Any?>) =
         JSONObject().apply { for ((name, value) in pairs) put(name, value ?: JSONObject.NULL) }
+
+    companion object {
+        const val NOTIFICATION_PAGE_SIZE = 20
+    }
 }
 
 internal class ApiError(message: String) : IllegalStateException(message)
