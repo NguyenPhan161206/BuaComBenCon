@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.R
 import vn.edu.buacombencon.data.RepositoryProvider
@@ -56,6 +57,7 @@ internal class CampaignScheduleForm(
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
             )
         }
+        if (!editing) bindVolunteerChoice(page)
         val scheduleRoot = page.findViewById<LinearLayout>(R.id.schedule_fields)
         val location = field(scheduleRoot, "location", "Điểm phát", campaign?.location.orEmpty())
         val contact = field(scheduleRoot, "contactName", "Tên đầu mối", campaign?.contactName.orEmpty())
@@ -130,7 +132,7 @@ internal class CampaignScheduleForm(
                 }
                 arguments.addAll(listOf("p_title" to title.text.toString(), "p_meal" to meal.selectedItem.toString(),
                     "p_rules" to rules.text.toString(), "p_confirmed" to count,
-                    "p_volunteer_id" to "33333333-3333-3333-3333-333333333333"))
+                    "p_volunteer_id" to (draft.getString("volunteerId") ?: JSONObject.NULL)))
                 "create_campaign_with_schedule"
             }
             actions.action(rpc, *arguments.toTypedArray(), onError = { error ->
@@ -140,6 +142,28 @@ internal class CampaignScheduleForm(
                     actions.showError(error)
                 }
             }) { onSaved(it.getString("id")) }
+        }
+    }
+
+    private fun bindVolunteerChoice(page: View) {
+        val button = page.findViewById<TextView>(R.id.choose_campaign_volunteer)
+        button.text = draft.getString("volunteerName") ?: "Chọn tình nguyện viên (tùy chọn)"
+        button.setOnClickListener {
+            val remote = checkNotNull(RepositoryProvider.remote)
+            actions.run(remote::volunteerChoices) { choices ->
+                val selectedId = draft.getString("volunteerId")
+                val selectedIndex = choices.indexOfFirst { it.id == selectedId } + 1
+                val labels = listOf("Chưa phân công") + choices.map { it.name }
+                AlertDialog.Builder(activity).setTitle("Phân công tình nguyện viên")
+                    .setSingleChoiceItems(labels.toTypedArray(), selectedIndex) { dialog, index ->
+                        val choice = choices.getOrNull(index - 1)
+                        draft.putString("volunteerId", choice?.id)
+                        draft.putString("volunteerName", choice?.name)
+                        button.text = choice?.name ?: "Chọn tình nguyện viên (tùy chọn)"
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton("Đóng", null).show()
+            }
         }
     }
 

@@ -24,6 +24,8 @@ internal class SupabaseRepository(
     private val publishableKey: String,
     private val onSessionChanged: ((StoredSession) -> Unit)? = null
 ) {
+    data class VolunteerChoice(val id: String, val name: String)
+
     private val base = URL(baseUrl.trim().trimEnd('/'))
     private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
     private var accessToken: String? = null
@@ -42,9 +44,8 @@ internal class SupabaseRepository(
         private set
 
     init {
-        require(base.userInfo == null && base.query == null && base.ref == null &&
-            (base.protocol == "https" || (base.protocol == "http" && base.host in setOf("10.0.2.2", "127.0.0.1", "localhost")))) {
-            "Dùng HTTPS hoặc địa chỉ Supabase local."
+        require(base.protocol == "https" && base.userInfo == null && base.query == null && base.ref == null) {
+            "Supabase phải sử dụng HTTPS."
         }
         require(publishableKey.isNotBlank()) { "Nhập publishable key hoặc anon key." }
     }
@@ -224,6 +225,23 @@ internal class SupabaseRepository(
         return registration(row, ticket)
     }
 
+    fun volunteerChoices(): List<VolunteerChoice> {
+        val volunteers = rpc("campaign_volunteer_choices").getJSONArray("volunteers")
+        return List(volunteers.length()) { index ->
+            val volunteer = volunteers.getJSONObject(index)
+            VolunteerChoice(volunteer.getString("id"), volunteer.getString("name"))
+        }
+    }
+
+    fun findDeskAppointments(campaignId: String, query: String): List<DemoStore.Registration> {
+        val appointments = rpc("find_desk_appointments", "p_campaign_id" to campaignId, "p_query" to query)
+            .getJSONArray("appointments")
+        return List(appointments.length()) { index ->
+            val result = appointments.getJSONObject(index)
+            registration(result.getJSONObject("registration"), result.optJSONObject("ticket"))
+        }
+    }
+
     private fun registration(row: JSONObject, ticket: JSONObject?) =
         DemoStore.Registration(row.getString("id"), row.getString("campaign_id"),
             row.getString("recipient_name"), row.optionalText("phone"), row.optString("user_id") == userId,
@@ -338,7 +356,7 @@ internal class SupabaseRepository(
             val error = runCatching { JSONObject(message) }.getOrNull()
             throw ApiError(error?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: error?.optString("msg")?.takeIf { it.isNotBlank() }
-                ?: "Supabase trả về HTTP $status.")
+                ?: "Supabase trả về HTTP $status.", status)
         } finally {
             connection.disconnect()
         }
@@ -352,4 +370,4 @@ internal class SupabaseRepository(
     }
 }
 
-internal class ApiError(message: String) : IllegalStateException(message)
+internal class ApiError(message: String, val status: Int? = null) : IllegalStateException(message)

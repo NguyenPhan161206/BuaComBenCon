@@ -110,11 +110,8 @@ internal class CaregiverController(
         UiUtils.text(page, R.id.detail_time, campaign.time)
         UiUtils.text(page, R.id.detail_location, campaign.location)
         val schedule = campaign.schedule?.display() ?: "Hạn đăng ký: ${campaign.deadline}"
-        val contact = when {
-            campaign.contactName.isNotBlank() -> "${campaign.contactName}\n${campaign.contactDetails}"
-            actions.connected -> "Chưa có thông tin đầu mối."
-            else -> "Bàn điều phối tại điểm phát An Tâm (mẫu)."
-        }
+        val contact = listOf(campaign.contactName, campaign.contactDetails)
+            .filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Chưa có thông tin đầu mối." }
         UiUtils.text(page, R.id.detail_registration_info,
             "$schedule\n\nĐầu mối: $contact\nSố suất xác nhận cung cấp: ${campaign.confirmed}.")
         UiUtils.text(page, R.id.detail_rules, campaign.rules)

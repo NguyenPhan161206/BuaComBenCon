@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Switch
 import java.io.IOException
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.R
@@ -23,8 +22,6 @@ internal class VolunteerController(
     private val drafts: Bundle,
     private val fields: MutableMap<String, EditText>,
     private val draftKey: () -> String,
-    private var isConnected: () -> Boolean,
-    private val setConnected: (Boolean) -> Unit,
     private val onChooseCampaign: (View, Boolean) -> String?,
     private val onRenderRequest: () -> Unit
 ) {
@@ -45,25 +42,8 @@ internal class VolunteerController(
             val code = codeInput.text.toString().trim()
             if (code.isBlank()) {
                 codeInput.error = "Nhập mã nhận suất."
-            } else if (actions.connected) {
-                checkRemoteCode(code, campaign)
             } else {
-                checkCode(code, selected)
-            }
-        }
-        if (actions.connected) {
-            UiUtils.visible(page, R.id.sample_code_action, false)
-            UiUtils.visible(page, R.id.network_switch, false)
-        } else {
-            UiUtils.click(page, R.id.sample_code_action) { codeInput.setText("BC0013") }
-            val network = page.findViewById<Switch>(R.id.network_switch)
-            network.isChecked = isConnected()
-            network.setOnCheckedChangeListener { _, checked ->
-                setConnected(checked)
-                UiUtils.toast(
-                    activity, if (checked) "Đã bật trạng thái kết nối mẫu."
-                    else "Mất kết nối mẫu: không thể xác nhận giao suất."
-                )
+                checkRemoteCode(code, campaign)
             }
         }
         UiUtils.click(page, R.id.distribution_help_action) {
@@ -109,43 +89,6 @@ internal class VolunteerController(
         }
     }
 
-    private fun checkCode(code: String, campaignId: String) {
-        if (!isConnected()) {
-            UiUtils.info(
-                activity, "Chưa thể kiểm tra mã",
-                "Đang mô phỏng mất kết nối. Báo điều phối viên và dùng danh sách dự phòng; chưa ghi nhận giao thành công."
-            )
-            return
-        }
-        val demo = store as DemoStore
-        val registration = demo.findCode(code)
-        val error = demo.claimError(registration, campaignId)
-        if (registration == null || error != null) {
-            UiUtils.info(activity, "Cần kiểm tra lại", error.orEmpty())
-            return
-        }
-        AlertDialog.Builder(activity)
-            .setTitle("Mã hợp lệ · 1 suất ăn")
-            .setMessage("${registration.name}\n${store.campaign(campaignId).title}\n\nChỉ xác nhận sau khi bạn đã giao suất ăn cho người nhận.")
-            .setNegativeButton("Chưa giao", null)
-            .setPositiveButton("Đã giao suất") { _, _ ->
-                if (!isConnected()) {
-                    UiUtils.info(activity, "Chưa lưu giao nhận", "Mất kết nối mẫu. Cần đối chiếu với điều phối viên.")
-                    return@setPositiveButton
-                }
-                val recheck = demo.claimError(registration, campaignId)
-                if (recheck != null) {
-                    UiUtils.info(activity, "Cần kiểm tra lại", recheck)
-                    return@setPositiveButton
-                }
-                registration.status = DemoStore.RECEIVED
-                demo.save()
-                UiUtils.toast(activity, "Đã ghi nhận giao 1 suất (dữ liệu mẫu).")
-                onRenderRequest()
-            }
-            .show()
-    }
-
     fun renderHandedOver() {
         val page = activity.layoutInflater.inflate(R.layout.screen_handed_over, content, true)
         val selected = onChooseCampaign(page, false) ?: return
@@ -176,7 +119,7 @@ internal class VolunteerController(
         UiUtils.click(page, R.id.help_contact_action) {
             UiUtils.info(
                 activity, "Bàn điều phối",
-                "Điểm phát An Tâm · khu sinh hoạt chung (mẫu). Chưa có số điện thoại thực được xác nhận."
+                "Liên hệ bàn điều phối tại điểm phát của đợt bạn đang phụ trách."
             )
         }
     }

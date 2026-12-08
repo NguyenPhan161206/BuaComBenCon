@@ -1,5 +1,19 @@
 # Kiểm tra dự án giao diện
 
+## Nghiệm thu CT-01 đến CT-03 trên nhánh `tai-ct01-ct03`
+
+Kiểm tra ngày 09/12/2026 sau khi hợp nhất cấu hình Supabase Cloud từ commit `46bbe97`. APK debug kết nối Cloud build thành công. Các ca nghiệp vụ trên Android chạy bằng máy ảo riêng `BuaCom_QA` với Supabase cục bộ và dữ liệu kiểm thử.
+
+| Hạng mục | Kết quả trên Android và Supabase QA |
+| --- | --- |
+| [CT-01](DEV/CT-01_CAU_HINH_DOT_HO_TRO.md) | Form tạo đợt tải được danh sách tình nguyện viên từ Supabase. Điều phối viên lưu điểm phát mới và Supabase tạo thông báo có đúng địa điểm cho hồ sơ đang hoạt động. |
+| [CT-02](DEV/CT-02_DANG_KY_HO_KHONG_DIEN_THOAI.md) | Điều phối viên đăng ký hộ khi để trống điện thoại, nhận mã hẹn và tra lại đúng hồ sơ cùng ghi chú. Cùng hồ sơ được cấp vé. Màn phát suất từ chối mã hẹn, chấp nhận mã vé và lưu trạng thái Đã nhận sau khi tình nguyện viên xác nhận. |
+| [CT-03](DEV/CT-03_THONG_BAO_KET_QUA.md) | Người chăm sóc thấy thông báo với điểm phát mới. Mở thông báo đưa tới đúng hồ sơ và lưu thời điểm đọc trong Supabase. Kiểm thử SQL xác nhận tài khoản khác không có quyền đọc hoặc đánh dấu. |
+
+Cả ba bộ kiểm thử SQL đạt trên cơ sở dữ liệu mới và khi nâng cấp từ cơ sở dữ liệu có dữ liệu trước CT. Các migration của đợt này gồm `20261203000001_campaign_schedule.sql`, `20261203000002_assisted_desk.sql`, `20261203000003_notifications.sql` và `20261209000001_complete_schedule_and_desk_lookup.sql`.
+
+Kiểm tra chỉ đọc trên Supabase Cloud cho thấy dự án còn thiếu bảng `notifications` và cột `campaigns.contact_name`. Cần áp dụng các migration còn thiếu rồi chạy lại các ca Android trên Cloud để nghiệm thu môi trường này.
+
 ## Nghiệm thu Kế hoạch 01 · Chuẩn bị đợt hỗ trợ (Nhánh `hao-26/11`)
 
 Kiểm tra và nghiệm thu ngày 26/11/2026 trên nhánh `hao-26/11`. Đợt hỗ trợ mẫu `c2` và luồng tạo đợt mới được đối chiếu đáp ứng đầy đủ tiêu chí nghiệm thu của [01_KE_HOACH_DOT_HO_TRO.md](MVP/01_KE_HOACH_DOT_HO_TRO.md).

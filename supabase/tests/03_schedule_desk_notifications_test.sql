@@ -34,6 +34,18 @@ DECLARE
     a JSONB;
     b JSONB;
 BEGIN
+    ASSERT EXISTS (SELECT 1 FROM jsonb_array_elements(public.campaign_volunteer_choices()->'volunteers') v
+        WHERE v->>'id' = '33333333-3333-3333-3333-333333333333' AND NOT (v ? 'phone'));
+    BEGIN
+        PERFORM public.create_campaign_with_schedule('QA invalid volunteer', 'Trưa', 'Một suất', 1,
+            auth.uid(), 'Sảnh', 'Bàn', '101', now() + interval '2 days', now() + interval '2 days',
+            now() + interval '2 days', now() + interval '2 days', now() + interval '2 days',
+            now() + interval '2 days', now() + interval '3 days');
+        RAISE EXCEPTION 'Invalid volunteer accepted' USING ERRCODE = 'XX000';
+    EXCEPTION WHEN raise_exception THEN
+        ASSERT SQLERRM LIKE 'Tài khoản không phải tình nguyện viên%';
+    END;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.campaigns WHERE title = 'QA invalid volunteer');
     SELECT updated_at INTO STRICT version FROM public.campaigns WHERE id = v_campaign;
     ASSERT (SELECT location = 'Sảnh A' AND contact_name = 'Bàn hỗ trợ'
         AND allocation_at = now() + interval '1 day 2 hours'
@@ -69,6 +81,9 @@ BEGIN
     b := public.create_assisted_desk_registration(v_campaign, 'Trùng Tên', 'Bàn 2, 10h', true, true,
         'a0000000-0000-0000-0000-000000000002');
     ASSERT a->>'appointment_code' LIKE 'HEN-%' AND a->>'appointment_code' <> b->>'appointment_code';
+    ASSERT jsonb_array_length(public.find_desk_appointments(v_campaign, '  trùng   tên ')->'appointments') = 2;
+    ASSERT public.find_desk_appointments(v_campaign, lower(a->>'appointment_code'))
+        #>> '{appointments,0,registration,id}' = a->>'id';
     PERFORM set_config('qa.desk', a->>'id', true);
     PERFORM set_config('qa.appointment', a->>'appointment_code', true);
     PERFORM public.complete_registration(a->>'id', '');
@@ -90,6 +105,11 @@ DO $$
 BEGIN
     ASSERT NOT EXISTS (SELECT 1 FROM public.registrations WHERE id = current_setting('qa.desk'));
     BEGIN
+        PERFORM public.find_desk_appointments(current_setting('qa.campaign'), current_setting('qa.appointment'));
+        RAISE EXCEPTION 'Outside coordinator could search desk appointments' USING ERRCODE = 'XX000';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
         PERFORM pg_temp.move_schedule(current_setting('qa.campaign'), current_setting('qa.version')::timestamptz, 'Sảnh X');
         RAISE EXCEPTION 'Outside coordinator could update';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
@@ -105,6 +125,11 @@ SELECT set_config('qa.g2', public.submit_registration(current_setting('qa.campai
 DO $$
 BEGIN
     ASSERT NOT EXISTS (SELECT 1 FROM public.registrations WHERE id = current_setting('qa.desk'));
+    BEGIN
+        PERFORM public.campaign_volunteer_choices();
+        RAISE EXCEPTION 'Caregiver could list volunteer choices' USING ERRCODE = 'XX000';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     BEGIN
         PERFORM public.create_assisted_desk_registration(current_setting('qa.campaign'), 'Không có quyền', 'Bàn 1',
             true, true, gen_random_uuid());

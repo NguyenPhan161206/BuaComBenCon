@@ -83,6 +83,7 @@ object RenderPreview {
     private class PreviewActivity(private val base: Context, private val root: View) : MainActivity() {
         init { attachBaseContext(base) }
         override fun getCurrentFocus(): View? = null
+        override fun isAuthScreen(): Boolean = false
         override fun getOnBackInvokedDispatcher() = object : OnBackInvokedDispatcher {
             override fun registerOnBackInvokedCallback(priority: Int, callback: OnBackInvokedCallback) = Unit
             override fun unregisterOnBackInvokedCallback(callback: OnBackInvokedCallback) = Unit
@@ -109,7 +110,7 @@ object RenderPreview {
             fun set(key: String, value: Any) {
                 type.getDeclaredField(key).apply { isAccessible = true }.set(activity, value)
             }
-            set("store", store)
+            set("data", store)
             set("content", root.findViewById<View>(R.id.content))
             set("nav", root.findViewById<View>(R.id.bottom_nav))
             set("scroll", root.findViewById<View>(R.id.scroll))

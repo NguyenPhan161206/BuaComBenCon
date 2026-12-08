@@ -20,7 +20,7 @@ Lần khởi động đầu áp dụng ba migration và nạp seed. Nhánh này 
 | Studio | `http://127.0.0.1:54323` |
 | Mailpit | `http://127.0.0.1:54324` |
 
-Trong APK debug, mở bộ chọn vai trò ở đầu trang, chọn **Kết nối Supabase** rồi nhập URL và **Publishable key** từ `supabase status`. Nếu dùng cổng chuyển tiếp ADB, chạy `adb reverse tcp:54321 tcp:54321` rồi dùng `http://127.0.0.1:54321`. HTTP loopback được bật riêng cho bản debug. Phiên đăng nhập lưu trong bộ nhớ ứng dụng, giữ qua xoay màn hình và yêu cầu đăng nhập lại sau khi tiến trình kết thúc.
+Bản APK hiện tại dùng dự án Supabase Cloud của nhóm. Khi kiểm thử stack local, dùng Supabase Studio hoặc một Auth client trỏ đến địa chỉ API local và publishable key từ `supabase status`.
 
 | Vai trò mẫu | Email |
 | --- | --- |
@@ -29,13 +29,13 @@ Trong APK debug, mở bộ chọn vai trò ở đầu trang, chọn **Kết nố
 | Tình nguyện viên | `tinhnguyen@buacombencon.vn` |
 | Nhà hảo tâm | `nhahaotam@buacombencon.vn` |
 
-Mật khẩu seed dùng chung là `MatKhau@123`. Trong chế độ Supabase, vai trò tới từ tài khoản. Để thử vai trò khác, đăng xuất rồi đăng nhập bằng tài khoản tương ứng.
+Mỗi tài khoản seed được tạo với một mật khẩu ngẫu nhiên riêng và database chỉ lưu bản băm. Khi cần đăng nhập local, đặt mật khẩu qua luồng khôi phục với Mailpit. Supabase cấp vai trò theo tài khoản đăng nhập.
 
 ## 2. Kiểm tra Auth qua Mailpit
 
-1. Với địa chỉ email giả mới, chọn **Tạo tài khoản người chăm sóc**. Mở Mailpit, lấy mã email xác nhận và nhập vào app. Đăng nhập lại rồi kiểm tra vai trò Người chăm sóc.
-2. Chọn **Quên mật khẩu** cho tài khoản vừa tạo. Lấy mã từ email khôi phục, nhập mã và mật khẩu mới. Kiểm tra đăng nhập bằng mật khẩu mới.
-3. Đăng nhập lần lượt bốn tài khoản seed để kiểm tra vai trò và đợt được phân công. Tài khoản seed đã xác nhận email trước.
+1. Gọi `auth.resetPasswordForEmail(email)` bằng Auth client local cho tài khoản seed cần thử.
+2. Mở Mailpit và lấy mã khôi phục. Gọi `auth.verifyOtp({ email, token, type: 'recovery' })` rồi dùng phiên vừa nhận để gọi `auth.updateUser({ password })`.
+3. Đăng nhập bằng mật khẩu vừa đặt để kiểm tra vai trò và đợt được phân công. Lặp lại với từng tài khoản seed cần thử.
 
 Mẫu email local trong `supabase/templates/` chứa mã một lần. Mailpit giữ email trong môi trường thử. [Tài liệu Supabase Auth local](https://supabase.com/docs/guides/auth/testing-auth-flows)
 

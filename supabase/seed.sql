@@ -16,7 +16,8 @@ BEGIN
         email_confirmed_at, confirmation_token, recovery_token, email_change_token_new,
         email_change, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
     SELECT '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
-        extensions.crypt('MatKhau@123', extensions.gen_salt('bf')), instant, '', '', '', '',
+        extensions.crypt(encode(extensions.gen_random_bytes(24), 'hex'), extensions.gen_salt('bf')),
+        instant, '', '', '', '',
         '{"provider":"email","providers":["email"]}', '{}', instant, instant
     FROM (VALUES (caregiver, 'giadinh@buacombencon.vn'), (coordinator, 'dieuphoi@buacombencon.vn'),
         (volunteer, 'tinhnguyen@buacombencon.vn'), (donor, 'nhahaotam@buacombencon.vn')) AS demo(id,email);

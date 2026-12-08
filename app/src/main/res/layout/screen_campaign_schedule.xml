@@ -16,6 +16,8 @@
         <LinearLayout android:id="@+id/campaign_identity_inputs"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" />
+        <vn.edu.buacombencon.UiButton android:id="@+id/choose_campaign_volunteer"
+            style="@style/UiSecondaryButton" android:text="Chọn tình nguyện viên (tùy chọn)" />
     </LinearLayout>
 
     <LinearLayout android:id="@+id/schedule_fields"

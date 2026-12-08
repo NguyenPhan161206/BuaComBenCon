@@ -19,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Đăng nhập tài khoản để đồng bộ dữ liệu theo vai trò hoặc trải nghiệm chế độ demo."
+        android:text="Đăng nhập để tải dữ liệu từ Supabase theo vai trò của bạn."
         android:textColor="#4A5D52"
         android:textSize="14sp" />
 
@@ -61,39 +61,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
         android:orientation="vertical">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Địa chỉ Supabase (bản thử nghiệm)"
-            android:textColor="#4A5D52"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <vn.edu.buacombencon.UiEditText
-            android:id="@+id/auth_url"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:hint="http://10.0.2.2:54321"
-            android:inputType="textUri" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Publishable key"
-            android:textColor="#4A5D52"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <vn.edu.buacombencon.UiEditText
-            android:id="@+id/auth_key"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:hint="sb_publishable_..."
-            android:inputType="textNoSuggestions" />
 
         <TextView
             android:layout_width="match_parent"
@@ -165,13 +132,5 @@
             android:text="Quên mật khẩu"
             android:textColor="#163020" />
 
-        <vn.edu.buacombencon.UiButton
-            android:id="@+id/auth_demo_mode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="#F5F1E8"
-            android:text="Trải nghiệm demo"
-            android:textColor="#163020" />
     </LinearLayout>
 </LinearLayout>

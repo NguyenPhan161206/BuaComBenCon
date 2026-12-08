@@ -121,7 +121,7 @@
         android:text="Gửi cam kết đồng hành" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Bản UI lưu một cam kết mẫu đang hoạt động. Gửi lại sẽ thay thế cam kết mẫu trước đó."
+        android:text="Cam kết được gửi cho điều phối viên xem xét."
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="14sp"

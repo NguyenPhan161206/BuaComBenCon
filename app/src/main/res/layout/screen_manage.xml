@@ -165,7 +165,7 @@
         android:importantForAccessibility="no" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Dữ liệu mẫu · Thứ tự đăng ký từ sớm đến muộn."
+        android:text="Thứ tự đăng ký từ sớm đến muộn."
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="14sp"

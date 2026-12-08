@@ -213,13 +213,6 @@ internal class CoordinatorController(
 
     private fun findAppointment(campaignId: String) {
         val remote = RepositoryProvider.remote ?: return
-        actions.reload(remote) { snapshot ->
-            onRenderRequest()
-            showAppointmentLookup(snapshot.inCampaign(campaignId))
-        }
-    }
-
-    private fun showAppointmentLookup(registrations: List<DemoStore.Registration>) {
         val input = EditText(activity).apply {
             hint = "Mã HEN-… hoặc họ tên"
             isSingleLine = true
@@ -227,29 +220,25 @@ internal class CoordinatorController(
         val dialog = AlertDialog.Builder(activity).setTitle("Tra hồ sơ tại bàn")
             .setView(input).setNegativeButton("Đóng", null).setPositiveButton("Tra cứu", null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val query = input.text.toString().trim().replace(Regex("\\s+"), " ")
+            val query = input.text.toString().trim()
             if (query.isBlank()) {
                 input.error = "Nhập mã hẹn hoặc họ tên."
                 return@setOnClickListener
             }
-            val lookupCode = query.startsWith("HEN-", ignoreCase = true)
-            val results = registrations.filter {
-                it.appointmentCode.isNotEmpty() &&
-                    if (lookupCode) it.appointmentCode.equals(query, ignoreCase = true)
-                    else it.name.equals(query, ignoreCase = true)
-            }
-            when {
-                results.isEmpty() -> input.error = "Không tìm thấy hồ sơ tại bàn trong đợt này."
-                lookupCode && results.size == 1 -> {
-                    dialog.dismiss()
-                    openAppointment(results.single())
-                }
-                else -> {
-                    dialog.dismiss()
-                    AlertDialog.Builder(activity).setTitle("Chọn hồ sơ theo mã hẹn")
-                        .setItems(results.map { "${it.name} · ${it.appointmentCode}" }.toTypedArray()) { _, position ->
-                            openAppointment(results[position])
-                        }.setNegativeButton("Đóng", null).show()
+            actions.run({ remote.findDeskAppointments(campaignId, query) }) { results ->
+                when (results.size) {
+                    0 -> input.error = "Không tìm thấy hồ sơ tại bàn trong đợt này."
+                    1 -> {
+                        dialog.dismiss()
+                        openAppointment(results.single())
+                    }
+                    else -> {
+                        dialog.dismiss()
+                        AlertDialog.Builder(activity).setTitle("Chọn hồ sơ theo mã hẹn")
+                            .setItems(results.map { "${it.name} · ${it.appointmentCode}" }.toTypedArray()) { _, position ->
+                                openAppointment(results[position])
+                            }.setNegativeButton("Đóng", null).show()
+                    }
                 }
             }
         }

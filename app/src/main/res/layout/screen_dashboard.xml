@@ -19,7 +19,7 @@
         android:layout_marginTop="8dp" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Không gian điều phối · Điểm phát An Tâm (mẫu)"
+        android:text="Không gian điều phối"
         android:id="@+id/page_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

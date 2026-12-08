@@ -19,7 +19,7 @@
         android:layout_marginTop="8dp" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Ghi nhận trong đợt đang phụ trách · Dữ liệu mẫu"
+        android:text="Ghi nhận trong đợt đang phụ trách"
         android:id="@+id/page_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

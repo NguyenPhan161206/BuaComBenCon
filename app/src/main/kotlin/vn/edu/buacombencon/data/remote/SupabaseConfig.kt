@@ -1,5 +1,6 @@
 package vn.edu.buacombencon.data.remote
 
 internal object SupabaseConfig {
-    const val DEFAULT_URL = "http://10.0.2.2:54321"
+    const val URL = "https://wivwdzvahmqrvrvjceph.supabase.co"
+    const val PUBLISHABLE_KEY = "sb_publishable_GtZaDsfodV-de9FNW28VRw_XYcJdcfL"
 }
