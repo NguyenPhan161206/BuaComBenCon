@@ -174,13 +174,15 @@ internal class CaregiverController(
 
         for (registration in store.registrations) {
             if (!registration.mine) continue
-            val campaign = store.campaign(registration.campaignId)
-            val history = campaign.archived || registration.status == DemoStore.RECEIVED || registration.status == DemoStore.CANCELLED
+            val campaign = store.campaignOrNull(registration.campaignId)
+            val history = campaign?.archived == true || registration.status in setOf(
+                DemoStore.RECEIVED, DemoStore.CANCELLED, DemoStore.NOT_COLLECTED, DemoStore.EXPIRED
+            )
             if ((filter == 9) != history) continue
             val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_my_registration, list)
             UiUtils.status(card, R.id.registration_status, registration.status)
-            UiUtils.text(card, R.id.registration_title, campaign.title)
-            UiUtils.text(card, R.id.registration_time, "${campaign.date()} · ${campaign.time}")
+            UiUtils.text(card, R.id.registration_title, campaign?.title ?: "Đợt hỗ trợ")
+            UiUtils.text(card, R.id.registration_time, campaign?.let { "${it.date()} · ${it.time}" }.orEmpty())
             val source = if (registration.assisted) "Được đăng ký hộ" else "Tự đăng ký"
             UiUtils.text(card, R.id.registration_source, "1 suất · $source")
             UiUtils.text(
@@ -206,11 +208,11 @@ internal class CaregiverController(
             UiUtils.text(msg, R.id.message_text, "Không tìm thấy đăng ký.")
             return
         }
-        val campaign = store.campaign(registration.campaignId)
+        val campaign = store.campaignOrNull(registration.campaignId)
         val page = activity.layoutInflater.inflate(R.layout.screen_ticket, content, true)
         val label = DemoStore.statusLabel(registration.status)
         UiUtils.text(page, R.id.page_title, if (registration.status == DemoStore.ALLOCATED) "Suất ăn đã sẵn sàng" else label)
-        UiUtils.text(page, R.id.page_subtitle, campaign.title)
+        UiUtils.text(page, R.id.page_subtitle, campaign?.title ?: "Đợt hỗ trợ")
         UiUtils.text(page, R.id.ticket_status, label)
         val ticketContent = page.findViewById<LinearLayout>(R.id.ticket_content)
         when (registration.status) {
@@ -244,14 +246,18 @@ internal class CaregiverController(
                 activity.layoutInflater.inflate(R.layout.ticket_inactive, ticketContent, true)
                 UiUtils.text(
                     page, R.id.inactive_text,
-                    if (registration.status == DemoStore.RECEIVED) "Suất ăn đã được ghi nhận giao. Mã không còn hiệu lực."
-                    else if (registration.status == DemoStore.REJECTED) "Hồ sơ không đủ điều kiện nhận suất."
-                    else "Đăng ký đã hủy. Mã không còn hiệu lực."
+                    when (registration.status) {
+                        DemoStore.RECEIVED -> "Suất ăn đã được ghi nhận giao. Mã không còn hiệu lực."
+                        DemoStore.REJECTED -> "Hồ sơ không đủ điều kiện nhận suất."
+                        DemoStore.NOT_COLLECTED -> "Đợt đã đóng và suất đã cấp chưa được nhận. Mã đã hết hiệu lực."
+                        DemoStore.EXPIRED -> "Đợt đã đóng trước khi hồ sơ được cấp suất."
+                        else -> "Đăng ký đã hủy. Mã không còn hiệu lực."
+                    }
                 )
             }
         }
-        UiUtils.text(page, R.id.ticket_time, "${campaign.date()} · ${campaign.time}")
-        UiUtils.text(page, R.id.ticket_location, campaign.location)
+        UiUtils.text(page, R.id.ticket_time, campaign?.let { "${it.date()} · ${it.time}" }.orEmpty())
+        UiUtils.text(page, R.id.ticket_location, campaign?.location.orEmpty())
         if (actions.connected && registration.status == DemoStore.PENDING && !registration.complete && registration.mine) {
             UiUtils.visible(page, R.id.complete_registration_action, true)
             UiUtils.click(page, R.id.complete_registration_action) {

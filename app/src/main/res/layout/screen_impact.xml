@@ -32,6 +32,7 @@
         android:layout_height="24dp"
         android:importantForAccessibility="no" />
     <LinearLayout
+        android:id="@+id/impact_preview"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -83,4 +84,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/refresh_reports_action"
+        android:text="Làm mới báo cáo"
+        android:visibility="gone" />
 </LinearLayout>

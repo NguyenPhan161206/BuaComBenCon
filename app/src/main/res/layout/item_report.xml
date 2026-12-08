@@ -186,6 +186,15 @@
         android:progressTint="@color/green" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
+        android:id="@+id/report_uncollected"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textColor="@color/muted"
+        android:textSize="13sp"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiTextView
+        style="@style/UiText"
         android:text="Ghi chú của đơn vị"
         android:id="@+id/report_note_title"
         android:layout_width="match_parent"

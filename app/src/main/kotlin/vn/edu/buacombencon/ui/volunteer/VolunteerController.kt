@@ -23,8 +23,11 @@ internal class VolunteerController(
     private val fields: MutableMap<String, EditText>,
     private val draftKey: () -> String,
     private val onChooseCampaign: (View, Boolean) -> String?,
+    private val onScan: ((String) -> Unit)?,
     private val onRenderRequest: () -> Unit
 ) {
+    private val ticketFormat = Regex("(?:[0-9A-Fa-f]{12}|BC[0-9]{4})")
+
     fun renderDistribution() {
         val page = activity.layoutInflater.inflate(R.layout.screen_distribution, content, true)
         val selected = onChooseCampaign(page, false) ?: return
@@ -38,12 +41,16 @@ internal class VolunteerController(
             intArrayOf(campaign.prepared, received, maxOf(0, campaign.prepared - received))
         )
         val codeInput = bindField(page, R.id.claim_code, "claim_code", "")
+        if (onScan != null) {
+            UiUtils.visible(page, R.id.scan_ticket_action, true)
+            UiUtils.click(page, R.id.scan_ticket_action) { onScan.invoke(campaign.id) }
+        }
         UiUtils.click(page, R.id.check_code_action) {
             val code = codeInput.text.toString().trim()
             if (code.isBlank()) {
                 codeInput.error = "Nhập mã nhận suất."
             } else {
-                checkRemoteCode(code, campaign)
+                checkRemoteCode(code, campaign, "SHORT_CODE")
             }
         }
         UiUtils.click(page, R.id.distribution_help_action) {
@@ -54,14 +61,23 @@ internal class VolunteerController(
         }
     }
 
-    private fun checkRemoteCode(code: String, campaign: DemoStore.Campaign) {
+    fun verifyScannedTicket(campaignId: String, code: String) {
+        val campaign = store.campaigns.firstOrNull { it.id == campaignId && !it.archived } ?: return
+        if (!ticketFormat.matches(code)) {
+            UiUtils.info(activity, "QR không hợp lệ", "Hãy quét mã trên vé nhận suất hoặc nhập mã ngắn.")
+            return
+        }
+        checkRemoteCode(code, campaign, "QR_SCAN")
+    }
+
+    private fun checkRemoteCode(code: String, campaign: DemoStore.Campaign, method: String) {
         val remote = checkNotNull(RepositoryProvider.remote)
         actions.run({ remote.rpc("verify_ticket", "p_ticket_code" to code, "p_campaign_id" to campaign.id) }) { result ->
             if (result.getBoolean("valid")) {
                 AlertDialog.Builder(activity).setTitle("Mã hợp lệ · 1 suất ăn")
                     .setMessage("${result.getString("recipient_name")}\n${campaign.title}\n\nChỉ xác nhận sau khi đã giao suất.")
                     .setNegativeButton("Chưa giao", null)
-                    .setPositiveButton("Đã giao suất") { _, _ -> confirmRemoteHandover(code, campaign.id) }
+                    .setPositiveButton("Đã giao suất") { _, _ -> confirmRemoteHandover(code, campaign.id, method) }
                     .show()
             } else {
                 UiUtils.info(activity, "Cần kiểm tra lại", result.getString("error"))
@@ -69,14 +85,15 @@ internal class VolunteerController(
         }
     }
 
-    private fun confirmRemoteHandover(code: String, campaignId: String) {
+    private fun confirmRemoteHandover(code: String, campaignId: String, method: String) {
         actions.action("confirm_handover", "p_ticket_code" to code, "p_campaign_id" to campaignId,
+            "p_verification_method" to method,
             onError = { error ->
                 if (error is IOException) {
                     AlertDialog.Builder(activity).setTitle("Chưa xác định đã lưu giao nhận")
                         .setMessage("Giữ nguyên lượt giao. Có thể gửi lại xác nhận cho cùng mã để đối chiếu với server.")
                         .setNegativeButton("Để sau", null)
-                        .setPositiveButton("Đối chiếu lại") { _, _ -> confirmRemoteHandover(code, campaignId) }
+                        .setPositiveButton("Đối chiếu lại") { _, _ -> confirmRemoteHandover(code, campaignId, method) }
                         .show()
                 } else {
                     actions.showError(error)

@@ -1,5 +1,26 @@
 # Kiểm tra dự án giao diện
 
+## Kiểm thử CT-04 đến CT-07 trên nhánh `tai-ct01-ct03`
+
+Ngày 09/12/2026, Gradle build APK debug và Android Lint chạy thành công. Lint báo 0 lỗi và 437 cảnh báo. Bản SDK thô và 50 ca hồi quy JVM chạy đạt. Bộ giải mã độc lập đọc được QR `BC0013` do app sinh.
+
+Migration `20261209000002_campaign_reports.sql` được kiểm thử cùng các migration CT trước đó trên PostgreSQL QA mới và khi nâng cấp cơ sở dữ liệu đã có dữ liệu. Cả bốn bộ SQL đều đạt.
+
+| Hạng mục | Kết quả kiểm thử SQL |
+| --- | --- |
+| [CT-04](DEV/CT-04_QUET_QR_GIAO_SUAT.md) | Xác minh giữ nguyên số đã giao, xác nhận qua QR ghi đúng một lượt `QR_SCAN`, mã nhập tay ghi `SHORT_CODE`. Mã sai đợt và mã đã dùng bị từ chối. |
+| [CT-05](DEV/CT-05_DONG_DOT_VA_CHOT_BAO_CAO.md) | Bộ số 40 cam kết, 30 xác nhận, 30 chuẩn bị và 28 lượt giao chốt thành 2 suất chưa trao và 1 người không đến nhận. Các hồ sơ còn chờ hết hiệu lực và vé chưa dùng bị thu hồi. Gửi lại giữ một bản chốt. |
+| [CT-06](DEV/CT-06_CONG_BO_BAO_CAO.md) | Hai tài khoản nhà hảo tâm thấy cùng phiên bản đã công bố. Bản chốt riêng và ghi chú nội bộ bị chặn. Báo cáo lịch sử `c0` giữ đúng số liệu cũ. |
+| [CT-07](DEV/CT-07_DIEU_CHINH_SAU_CHOT.md) | Điều chỉnh thêm phiên bản, giữ bản đang công bố và lưu lý do. Gửi lại cùng yêu cầu trả đúng phiên bản. Phiên bản xem trước cũ và nguồn không nhất quán bị từ chối. |
+
+Trên máy ảo Android API 37 `BuaCom_Report_QA`, APK Gradle đọc QR vé từ camera mô phỏng. Chọn **Chưa giao** giữ vé còn hiệu lực. Quét lại và xác nhận giao lưu đúng một lượt `QR_SCAN` trong Supabase QA.
+
+Điều phối viên đóng đợt thử trên Android và xem phiên bản 1. Người chăm sóc mở đúng đợt trong Lịch sử, thấy trạng thái **Không đến nhận** và vé đã hết hiệu lực. Nhà hảo tâm thấy báo cáo lịch sử và chỉ thấy báo cáo mới sau khi điều phối viên công bố. Sau khi điều phối viên sửa ghi chú, màn lịch sử hiển thị lý do và nội dung trước/sau của phiên bản 2, còn nhà hảo tâm vẫn thấy phiên bản 1 đến lần công bố tiếp theo. Sau lần công bố đó, hai tài khoản nhà hảo tâm cùng thấy phiên bản 2 và ghi chú công khai mới.
+
+Hai phiên điều phối viên gửi yêu cầu đồng thời qua Data API trên một đợt riêng. Chốt và công bố lặp trả cùng bản ghi. Hai điều chỉnh từ cùng một phiên bản chỉ tạo một phiên bản mới, bản đang công bố vẫn giữ nguyên.
+
+Việc kiểm thử dùng Supabase QA cục bộ. Supabase Cloud cần các migration còn thiếu trước khi nghiệm thu tính năng mới trên Cloud.
+
 ## Nghiệm thu CT-01 đến CT-03 trên nhánh `tai-ct01-ct03`
 
 Kiểm tra ngày 09/12/2026 sau khi hợp nhất cấu hình Supabase Cloud từ commit `46bbe97`. APK debug kết nối Cloud build thành công. Các ca nghiệp vụ trên Android chạy bằng máy ảo riêng `BuaCom_QA` với Supabase cục bộ và dữ liệu kiểm thử.

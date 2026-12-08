@@ -1,6 +1,6 @@
 # Kế hoạch phát triển sau MVP
 
-Bảy tài liệu này dùng để giao việc theo mã ca trong [checklist kiểm thử tay](../KE_HOACH_KIEM_THU_TAY.md#phạm-vi-nghiệm-thu-theo-kế-hoạch-0108-còn-chờ-tính-năng). Yêu cầu và luồng gốc nằm trong [bộ kế hoạch MVP](../MVP/01_KE_HOACH_DOT_HO_TRO.md#thứ-tự-thực-hiện-bộ-kế-hoạch).
+Bảy tài liệu này dùng để giao việc theo mã ca trong [checklist kiểm thử tay](../KE_HOACH_KIEM_THU_TAY.md#nghiệm-thu-các-tính-năng-sau-mvp). Yêu cầu và luồng gốc nằm trong [bộ kế hoạch MVP](../MVP/01_KE_HOACH_DOT_HO_TRO.md#thứ-tự-thực-hiện-bộ-kế-hoạch).
 
 | Ca | Đầu ra | Thứ tự tích hợp |
 | --- | --- | --- |

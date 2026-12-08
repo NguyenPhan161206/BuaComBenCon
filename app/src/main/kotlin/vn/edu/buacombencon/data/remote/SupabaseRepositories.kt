@@ -140,6 +140,7 @@ internal class SupabaseRepository(
                 rules = row.getString("rules")
                 note = row.getString("note")
                 archived = row.getBoolean("is_archived")
+                closed = !row.isNull("closed_at")
                 archivedReceived = row.getInt("archived_received")
                 registrationOpen = !archived && row.getBoolean("is_registration_open") &&
                     serverTime.isBefore(parseServerTimestamp(row.getString("registration_closes_at")))
@@ -177,8 +178,27 @@ internal class SupabaseRepository(
                 }
         } else emptyList()
 
+        val accessibleIds = campaigns.mapTo(mutableSetOf()) { it.id }
+        val missingHistory = registrations.any { it.campaignId !in accessibleIds } ||
+            commitmentList.any { it.campaignId !in accessibleIds }
+        val closedMetadata = if (missingHistory && role in setOf(UserRole.CAREGIVER, UserRole.DONOR)) {
+            val result = rpc("my_closed_campaign_metadata").getJSONArray("campaigns")
+            List(result.length()) { index ->
+                val row = result.getJSONObject(index)
+                DemoStore.Campaign(row.getString("id"), row.getString("title"), row.getString("meal"),
+                    0, 0, row.getString("pickup_time")).apply {
+                    fixedDate = LocalDate.parse(row.getString("event_date"))
+                    location = row.getString("location")
+                    archived = true
+                    closed = true
+                    registrationOpen = false
+                }
+            }
+        } else emptyList()
+
         return ScreenData().apply {
             this.campaigns.addAll(campaigns)
+            closedMetadata.associateByTo(closedCampaignMetadata) { it.id }
             this.registrations.addAll(registrations)
             this.commitments.addAll(commitmentList)
             this.profileName = this@SupabaseRepository.profileName

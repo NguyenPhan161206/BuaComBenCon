@@ -317,5 +317,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
+        <vn.edu.buacombencon.UiButton
+            style="@style/UiSecondaryButton"
+            android:id="@+id/detail_report_action"
+            android:text="Xem bản chốt và công bố"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

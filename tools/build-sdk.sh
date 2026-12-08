@@ -25,6 +25,7 @@ python3 - "$out/AndroidManifest.xml" <<'MANIFEST'
 import sys
 from pathlib import Path
 manifest=Path('app/src/main/AndroidManifest.xml').read_text()
+manifest=manifest.replace('        <activity android:name=".ui.volunteer.TicketScannerActivity" android:exported="false" />\n', '')
 manifest=manifest.replace('<manifest ', '<manifest package="vn.edu.buacombencon" android:versionCode="1" android:versionName="1.0-ui" ')
 manifest=manifest.replace('<application ', '<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/><application android:debuggable="true" ')
 Path(sys.argv[1]).write_text(manifest)
@@ -46,7 +47,7 @@ DEX
 if [ ! -f "$out/debug.keystore" ]; then
   keytool -genkeypair -keystore "$out/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
 fi
-mkdir -p app/build/outputs/apk/debug
-"$bt/apksigner" sign --ks "$out/debug.keystore" --ks-pass pass:android --out app/build/outputs/apk/debug/app-debug.apk "$out/aligned.apk"
-"$bt/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-"$bt/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk
+apk="$out/app-debug.apk"
+"$bt/apksigner" sign --ks "$out/debug.keystore" --ks-pass pass:android --out "$apk" "$out/aligned.apk"
+"$bt/apksigner" verify --verbose "$apk"
+"$bt/aapt2" dump badging "$apk"

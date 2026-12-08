@@ -190,6 +190,11 @@
             style="@style/UiPrimaryButton"
             android:id="@+id/check_code_action"
             android:text="Kiểm tra mã" />
+        <vn.edu.buacombencon.UiButton
+            style="@style/UiSecondaryButton"
+            android:id="@+id/scan_ticket_action"
+            android:text="Quét QR"
+            android:visibility="gone" />
     </LinearLayout>
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"

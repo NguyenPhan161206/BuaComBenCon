@@ -54,8 +54,18 @@
         android:orientation="vertical" />
     <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton"
+        android:id="@+id/refresh_reports_action"
+        android:text="Làm mới báo cáo"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
         android:id="@+id/report_edit_action"
         android:text="Cập nhật thực chuẩn bị &amp; ghi chú"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/report_workflow_action"
+        android:text="Đối chiếu cuối đợt"
         android:visibility="gone" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"

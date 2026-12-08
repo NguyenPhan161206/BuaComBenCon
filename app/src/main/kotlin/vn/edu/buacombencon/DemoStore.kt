@@ -20,6 +20,8 @@ class DemoStore(context: Context) : ScreenData() {
         const val RECEIVED = "RECEIVED"
         const val CANCELLED = "CANCELLED"
         const val REJECTED = "REJECTED"
+        const val NOT_COLLECTED = "NOT_COLLECTED"
+        const val EXPIRED = "EXPIRED"
 
         fun statusLabel(status: String): String = when (status) {
             ALLOCATED -> "Được nhận"
@@ -27,6 +29,8 @@ class DemoStore(context: Context) : ScreenData() {
             RECEIVED -> "Đã nhận"
             CANCELLED -> "Đã hủy"
             REJECTED -> "Không đủ điều kiện"
+            NOT_COLLECTED -> "Không đến nhận"
+            EXPIRED -> "Đợt đã kết thúc"
             else -> "Đã tiếp nhận"
         }
     }
@@ -48,6 +52,7 @@ class DemoStore(context: Context) : ScreenData() {
         var rules = "Dành cho người chăm sóc bệnh nhi ung thư được nhóm hỗ trợ xác nhận. Mỗi người chăm sóc đăng ký 1 suất mỗi đợt. Sắp xếp theo thứ tự đăng ký hợp lệ; trường hợp ngoại lệ do điều phối viên xem xét."
         var note = "Chưa có ghi chú xử lý suất còn lại."
         var archived = false
+        var closed = false
         var archivedReceived = 0
         var fixedDate: LocalDate? = null
         var allocated = false
@@ -406,6 +411,7 @@ class DemoStore(context: Context) : ScreenData() {
 /** Data used to render the XML screens. A connected snapshot lives only in memory. */
 open class ScreenData {
     val campaigns = mutableListOf<DemoStore.Campaign>()
+    val closedCampaignMetadata = mutableMapOf<String, DemoStore.Campaign>()
     val registrations = mutableListOf<DemoStore.Registration>()
     val commitments = mutableListOf<vn.edu.buacombencon.domain.model.Commitment>()
     val receivedCounts = mutableMapOf<String, Int>()
@@ -416,7 +422,9 @@ open class ScreenData {
     var donorCampaign = "c2"
     var donorCadence = "Theo đợt"
 
-    fun campaign(id: String): DemoStore.Campaign = campaigns.firstOrNull { it.id == id } ?: campaigns.first()
+    fun campaignOrNull(id: String): DemoStore.Campaign? =
+        campaigns.firstOrNull { it.id == id } ?: closedCampaignMetadata[id]
+    fun campaign(id: String): DemoStore.Campaign = campaignOrNull(id) ?: campaigns.first()
     fun registration(id: String): DemoStore.Registration? = registrations.firstOrNull { it.id == id }
     fun inCampaign(id: String): List<DemoStore.Registration> = registrations.filter { it.campaignId == id }
     fun commitmentsInCampaign(id: String) = commitments.filter { it.campaignId == id }

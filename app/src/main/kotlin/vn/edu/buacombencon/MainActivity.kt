@@ -3,6 +3,9 @@ package vn.edu.buacombencon
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -24,6 +27,7 @@ import vn.edu.buacombencon.data.remote.SupabaseRepository
 import vn.edu.buacombencon.ui.account.AccountController
 import vn.edu.buacombencon.ui.caregiver.CaregiverController
 import vn.edu.buacombencon.ui.caregiver.NotificationInbox
+import vn.edu.buacombencon.ui.coordinator.CampaignReportController
 import vn.edu.buacombencon.ui.coordinator.CoordinatorController
 import vn.edu.buacombencon.ui.donor.DonorController
 import vn.edu.buacombencon.ui.shell.MealActions
@@ -33,6 +37,17 @@ import java.io.IOException
 
 /** Loads XML layouts and orchestrates the MVC controllers and navigation. */
 open class MainActivity : Activity() {
+    private companion object {
+        const val SCAN_REQUEST = 81
+        const val SCANNER_ACTIVITY = "vn.edu.buacombencon.ui.volunteer.TicketScannerActivity"
+    }
+
+    private data class PendingScan(val generation: Long, val campaignId: String)
+    private var pendingScan: PendingScan? = null
+    private val scannerAvailable by lazy {
+        packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) &&
+            runCatching { Class.forName(SCANNER_ACTIVITY, false, classLoader) }.isSuccess
+    }
     private val roles = arrayOf("Người chăm sóc", "Điều phối viên", "Tình nguyện viên", "Nhà hảo tâm")
     private val shortRoles = arrayOf("Gia đình", "Điều phối", "Phát suất", "Đồng hành")
     private val tabs = arrayOf(
@@ -67,6 +82,9 @@ open class MainActivity : Activity() {
 
     private var data = ScreenData()
     private lateinit var actions: MealActions
+    private val reportController by lazy {
+        CampaignReportController(this, actions) { switchTab(2) }
+    }
     private var remoteLoaded = false
     private val notificationInbox by lazy {
         NotificationInbox(this, actions, content, ::render) { snapshot, registration ->
@@ -260,6 +278,7 @@ open class MainActivity : Activity() {
             fields = fields,
             onChooseCampaign = { page, includeArchived -> chooseCampaign(page, includeArchived) },
             draftKey = ::draftKey,
+            onScan = if (scannerAvailable) ::openTicketScanner else null,
             onRenderRequest = { render() }
         )
 
@@ -271,7 +290,6 @@ open class MainActivity : Activity() {
             drafts = drafts,
             fields = fields,
             spinners = spinners,
-            consentHolder = { consent },
             setConsent = { consent = it },
             onNavigate = { target ->
                 if (target.startsWith("pledge:")) {
@@ -299,6 +317,30 @@ open class MainActivity : Activity() {
     }
 
     private fun draftKey() = "$role:$screen:$campaignId"
+
+    @Suppress("DEPRECATION")
+    private fun openTicketScanner(selected: String) {
+        capture()
+        pendingScan = PendingScan(RepositoryProvider.currentGeneration(), selected)
+        try {
+            startActivityForResult(Intent().setClassName(this, SCANNER_ACTIVITY), SCAN_REQUEST)
+        } catch (_: ActivityNotFoundException) {
+            pendingScan = null
+            UiUtils.toast(this, "Không mở được camera. Hãy nhập mã ngắn.")
+        }
+    }
+
+    @Deprecated("Scanner bridge for the platform Activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != SCAN_REQUEST) return
+        val pending = pendingScan
+        pendingScan = null
+        if (resultCode != RESULT_OK || pending == null || !actions.connected || !remoteLoaded ||
+            pending.generation != RepositoryProvider.currentGeneration() || pending.campaignId != campaignId ||
+            role != 2 || screen != "tab" || tab != 0) return
+        volunteerController.verifyScannedTicket(campaignId, data?.getStringExtra("ticket_payload").orEmpty())
+    }
 
     private fun capture() {
         if (fields.isEmpty() && spinners.isEmpty() && consent == null) return
@@ -687,8 +729,10 @@ open class MainActivity : Activity() {
             updateBackHandler()
             return
         }
-        if (actions.connected && data.campaigns.isEmpty() && screen !in setOf("create", "notifications") &&
-            !(role == 0 && screen == "tab" && tab == 1) && tab != 3) {
+        val independentTab = screen == "tab" && (role == 0 && tab == 1 || role in setOf(0, 3) && tab == 2 ||
+            role == 3 && tab == 1 || tab == 3)
+        if (actions.connected && data.campaigns.isEmpty() && screen !in setOf("create", "notifications", "ticket") &&
+            !independentTab) {
             UiUtils.empty(layoutInflater, content, "Chưa có đợt hỗ trợ", "Các đợt trong phạm vi của bạn sẽ xuất hiện ở đây.")
             if (role == 1) coordinatorController.renderCampaigns()
             return
@@ -722,9 +766,20 @@ open class MainActivity : Activity() {
             "success" -> success()
             "ticket" -> caregiverController.renderTicket(registrationId)
             "notifications" -> if (role == 0 && actions.connected) notificationInbox.render() else renderTab()
-            "manage" -> coordinatorController.renderManage(campaignId, listFilter) {
-                listFilter = it
-                render()
+            "manage" -> {
+                val selected = data.campaign(campaignId)
+                if (selected.archived) {
+                    detail()
+                } else {
+                    coordinatorController.renderManage(campaignId, listFilter) {
+                        listFilter = it
+                        render()
+                    }
+                    if (actions.connected && role == 1) {
+                        UiUtils.visible(content, R.id.report_workflow_action, true)
+                        UiUtils.click(content, R.id.report_workflow_action) { reportController.open(selected) }
+                    }
+                }
             }
             "create" -> coordinatorController.renderCreateCampaign { newId ->
                 campaignId = newId
@@ -761,7 +816,7 @@ open class MainActivity : Activity() {
             1 -> when (tab) {
                 0 -> coordinatorController.renderDashboard()
                 1 -> coordinatorController.renderCampaigns()
-                else -> donorController.renderReports { editSupply(it) }
+                else -> donorController.renderReports(::editSupply, reportController::open)
             }
             2 -> when (tab) {
                 0 -> volunteerController.renderDistribution()
@@ -801,7 +856,12 @@ open class MainActivity : Activity() {
         if (campaign.archived) {
             findViewById<View>(R.id.detail_archived)?.let { UiUtils.visible(it, R.id.detail_archived, true) }
             val container = findViewById<LinearLayout>(R.id.detail_report)
-            if (container != null) donorController.renderReportCard(container, campaign)
+            if (container != null) {
+                if (campaign.closed && role == 1) {
+                    UiUtils.visible(content, R.id.detail_report_action, true)
+                    UiUtils.click(content, R.id.detail_report_action) { reportController.open(campaign) }
+                } else donorController.renderReportCard(container, campaign)
+            }
         } else if (role == 3) {
             val page = content
             UiUtils.visible(page, R.id.detail_pledge_action, true)

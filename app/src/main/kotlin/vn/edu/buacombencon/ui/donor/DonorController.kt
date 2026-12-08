@@ -11,11 +11,15 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
+import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.R
 import vn.edu.buacombencon.ScreenData
+import vn.edu.buacombencon.data.RepositoryProvider
 import vn.edu.buacombencon.ui.shell.MealActions
 import vn.edu.buacombencon.ui.shell.UiUtils
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 internal class DonorController(
@@ -26,7 +30,6 @@ internal class DonorController(
     private val drafts: Bundle,
     private val fields: MutableMap<String, EditText>,
     private val spinners: MutableMap<String, Spinner>,
-    private var consentHolder: () -> CheckBox?,
     private val setConsent: (CheckBox?) -> Unit,
     private val onNavigate: (String) -> Unit,
     private val onSwitchTab: (Int) -> Unit,
@@ -158,7 +161,7 @@ internal class DonorController(
 
             val dp = activity.resources.displayMetrics.density
             for (item in store.commitments) {
-                val campaign = store.campaigns.firstOrNull { it.id == item.campaignId }
+                val campaign = store.campaignOrNull(item.campaignId)
                 val card = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.card_white)
@@ -247,31 +250,92 @@ internal class DonorController(
         UiUtils.click(page, R.id.commitment_report_action) { onSwitchTab(2) }
     }
 
-    fun renderReports(onEditSupply: ((DemoStore.Campaign) -> Unit)?) {
+    fun renderReports(
+        onEditSupply: ((DemoStore.Campaign) -> Unit)?,
+        onReport: ((DemoStore.Campaign) -> Unit)? = null
+    ) {
         val page = activity.layoutInflater.inflate(R.layout.screen_reports, content, true)
-        val selected = onChooseCampaign(page, true)
         val container = page.findViewById<LinearLayout>(R.id.report_container)
+        if (actions.connected && onEditSupply == null) {
+            UiUtils.visible(page, R.id.campaign_picker, false)
+            bindPublishedReports(page, container)
+            return
+        }
+        val selected = onChooseCampaign(page, true)
         if (selected == null) {
             UiUtils.empty(activity.layoutInflater, container, "Chưa có báo cáo công bố", "Báo cáo xuất hiện sau khi đối chiếu đợt.")
             return
         }
         val campaign = store.campaign(selected)
-        renderReportCard(container, campaign)
+        if (!campaign.closed) renderReportCard(container, campaign)
         if (onEditSupply != null && (!actions.connected || !campaign.archived)) {
             UiUtils.visible(page, R.id.report_edit_action, true)
             UiUtils.click(page, R.id.report_edit_action) { onEditSupply(campaign) }
+        }
+        if (actions.connected && onReport != null && (!campaign.archived || campaign.closed)) {
+            UiUtils.visible(page, R.id.report_workflow_action, true)
+            UiUtils.text(page, R.id.report_workflow_action,
+                if (campaign.closed) "Xem bản chốt và công bố" else "Đối chiếu cuối đợt")
+            UiUtils.click(page, R.id.report_workflow_action) { onReport(campaign) }
         }
     }
 
     fun renderImpact() {
         val page = activity.layoutInflater.inflate(R.layout.screen_impact, content, true)
+        UiUtils.visible(page, R.id.impact_preview, !actions.connected)
         val container = page.findViewById<LinearLayout>(R.id.impact_report)
-        val campaign = if (actions.connected) store.campaigns.firstOrNull { it.archived } else store.campaign("c0")
-        if (campaign == null) {
-            UiUtils.empty(activity.layoutInflater, container, "Chưa có báo cáo công bố", "Báo cáo xuất hiện sau khi đối chiếu đợt.")
-        } else {
-            renderReportCard(container, campaign)
+        if (actions.connected) bindPublishedReports(page, container)
+        else renderReportCard(container, store.campaign("c0"))
+    }
+
+    private fun bindPublishedReports(page: View, container: LinearLayout) {
+        UiUtils.visible(page, R.id.refresh_reports_action, true)
+        UiUtils.click(page, R.id.refresh_reports_action) { loadPublishedReports(container) }
+        loadPublishedReports(container)
+    }
+
+    private fun loadPublishedReports(container: LinearLayout) {
+        val remote = checkNotNull(RepositoryProvider.remote)
+        actions.run({ remote.rpc("list_published_campaign_reports").getJSONArray("reports") }, onError = { error ->
+            if (!container.isAttachedToWindow) return@run
+            container.removeAllViews()
+            val retry = UiUtils.inflate(activity.layoutInflater, R.layout.item_empty, container)
+            UiUtils.text(retry, R.id.empty_title, "Chưa tải được báo cáo")
+            UiUtils.text(retry, R.id.empty_subtitle, error.message.orEmpty())
+            UiUtils.visible(retry, R.id.empty_retry, true)
+            UiUtils.click(retry, R.id.empty_retry) {
+                container.removeAllViews()
+                loadPublishedReports(container)
+            }
+        }) { reports ->
+            if (!container.isAttachedToWindow) return@run
+            container.removeAllViews()
+            if (reports.length() == 0) {
+                UiUtils.empty(activity.layoutInflater, container, "Chưa có báo cáo công bố", "Báo cáo xuất hiện sau khi đơn vị công bố.")
+            }
+            for (index in 0 until reports.length()) renderPublishedCard(container, reports.getJSONObject(index))
         }
+    }
+
+    private fun renderPublishedCard(parent: LinearLayout, report: JSONObject) {
+        val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_report, parent)
+        val historical = report.getBoolean("historical")
+        val status = if (historical) "BÁO CÁO LỊCH SỬ" else "ĐÃ CÔNG BỐ · PHIÊN BẢN ${report.getInt("version")}"
+        val date = LocalDate.parse(report.getString("event_date")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        UiUtils.text(card, R.id.report_status, status)
+        UiUtils.text(card, R.id.report_title, report.getString("title"))
+        UiUtils.text(card, R.id.report_time, "$date · ${report.getString("meal")}")
+        fillFigures(card, intArrayOf(report.getInt("pledged"), report.getInt("confirmed"), report.getInt("prepared"),
+            report.getInt("received"), report.getInt("remaining")))
+        UiUtils.text(card, R.id.report_uncollected, if (report.isNull("not_collected")) "Không đến nhận · Chưa có dữ liệu"
+            else "Không đến nhận · ${report.getInt("not_collected")}")
+        UiUtils.visible(card, R.id.report_uncollected, true)
+        val note = report.getString("public_note")
+        UiUtils.visible(card, R.id.report_note_title, note.isNotEmpty())
+        UiUtils.visible(card, R.id.report_note, note.isNotEmpty())
+        UiUtils.text(card, R.id.report_note_title, "Ghi chú của đơn vị")
+        UiUtils.text(card, R.id.report_note, note)
+        UiUtils.visible(card, R.id.report_live_note, false)
     }
 
     fun renderReportCard(parent: LinearLayout, campaign: DemoStore.Campaign) {
@@ -280,18 +344,21 @@ internal class DonorController(
         UiUtils.text(card, R.id.report_title, campaign.title)
         UiUtils.text(card, R.id.report_time, "${campaign.date()} · ${campaign.meal}")
         val received = store.received(campaign)
-        val ids = intArrayOf(R.id.stat_0, R.id.stat_1, R.id.stat_2, R.id.stat_3, R.id.stat_4)
-        val values = intArrayOf(
+        fillFigures(card, intArrayOf(
             campaign.pledged, campaign.confirmed, campaign.prepared, received,
             maxOf(0, campaign.prepared - received)
-        )
-        for (index in ids.indices) UiUtils.text(card, ids[index], values[index].toString())
-        val progress = card.findViewById<ProgressBar>(R.id.report_progress)
-        progress.max = maxOf(1, campaign.prepared)
-        progress.progress = received
+        ))
         UiUtils.text(card, R.id.report_note_title, if (campaign.archived) "Ghi chú sau buổi phát" else "Ghi chú của đơn vị")
         UiUtils.text(card, R.id.report_note, campaign.note)
         UiUtils.visible(card, R.id.report_live_note, !campaign.archived)
+    }
+
+    private fun fillFigures(card: View, values: IntArray) {
+        val ids = intArrayOf(R.id.stat_0, R.id.stat_1, R.id.stat_2, R.id.stat_3, R.id.stat_4)
+        for (index in ids.indices) UiUtils.text(card, ids[index], values[index].toString())
+        val progress = card.findViewById<ProgressBar>(R.id.report_progress)
+        progress.max = maxOf(1, values[2])
+        progress.progress = values[3]
     }
 
     private fun bindField(root: View, id: Int, key: String, fallback: String): EditText {

@@ -150,6 +150,11 @@
         style="@style/UiSecondaryButton"
         android:id="@+id/edit_supply_action"
         android:text="Cập nhật số suất &amp; đối chiếu" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/report_workflow_action"
+        android:text="Đối chiếu cuối đợt"
+        android:visibility="gone" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
         android:text="Danh sách đăng ký"

@@ -10,7 +10,9 @@ enum class RegistrationStatus(val code: String, val label: String) {
     WAITING("WAITING", "Danh sách chờ"),
     RECEIVED("RECEIVED", "Đã nhận"),
     CANCELLED("CANCELLED", "Đã hủy"),
-    REJECTED("REJECTED", "Không đủ điều kiện");
+    REJECTED("REJECTED", "Không đủ điều kiện"),
+    NOT_COLLECTED("NOT_COLLECTED", "Không đến nhận"),
+    EXPIRED("EXPIRED", "Đợt đã kết thúc");
 
     companion object {
         fun fromCode(code: String): RegistrationStatus =
