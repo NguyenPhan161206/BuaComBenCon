@@ -143,7 +143,7 @@
         android:id="@+id/create_meal" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Điểm phát: An Tâm · khu sinh hoạt chung (mẫu). Đợt mới được lưu trên thiết bị này để thử giao diện."
+        android:text="Đợt mới sẽ được lưu trên Supabase."
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="14sp"

@@ -60,19 +60,10 @@
                 android:layout_weight="1"
                 android:layout_marginLeft="10dp" />
         </LinearLayout>
-        <vn.edu.buacombencon.UiTextView
-            style="@style/UiText"
-            android:text="Tài khoản trình diễn · Chưa đăng nhập hệ thống thật"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="13sp"
-            android:textColor="@color/muted"
-            android:fontFamily="sans-serif"
-            android:layout_marginTop="12dp" />
         <vn.edu.buacombencon.UiButton
             style="@style/UiPrimaryButton"
             android:id="@+id/profile_role_action"
-            android:text="Đổi vai trò để xem giao diện" />
+            android:text="Làm mới dữ liệu" />
     </LinearLayout>
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
@@ -89,7 +80,7 @@
         android:importantForAccessibility="no" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Dữ liệu nhập được lưu trong bộ nhớ riêng của ứng dụng trên thiết bị, dùng để thử giao diện. Bản UI chưa kết nối máy chủ, thanh toán, gửi tin nhắn hoặc camera."
+        android:text="Thông tin liên hệ được lưu trong tài khoản Supabase của bạn."
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="14sp"
@@ -128,12 +119,12 @@
         android:importantForAccessibility="no" />
     <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton"
-        android:id="@+id/profile_guide_action"
-        android:text="Hướng dẫn trình diễn" />
+        android:id="@+id/profile_edit_action"
+        android:text="Sửa thông tin liên hệ" />
     <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton"
-        android:id="@+id/profile_reset_action"
-        android:text="Khôi phục dữ liệu mẫu" />
+        android:id="@+id/profile_sign_out_action"
+        android:text="Đăng xuất" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
         android:text="BỮA CƠM BÊN CON  /  MEALS BESIDE YOU"

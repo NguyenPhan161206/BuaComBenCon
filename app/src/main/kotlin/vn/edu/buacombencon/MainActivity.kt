@@ -42,7 +42,6 @@ open class MainActivity : Activity() {
     )
 
     // Kept accessible for QA layoutlib and reflection compatibility
-    protected lateinit var store: DemoStore
     protected lateinit var content: LinearLayout
     protected lateinit var nav: LinearLayout
     protected lateinit var scroll: ScrollView
@@ -58,19 +57,14 @@ open class MainActivity : Activity() {
     protected val fields = linkedMapOf<String, EditText>()
     protected val spinners = linkedMapOf<String, Spinner>()
     protected var consent: CheckBox? = null
-    protected var connected = true
     protected var modernBack: OnBackInvokedCallback? = null
 
-    // Defaults to true so direct layoutlib RenderPreview calls continue to render demo UI
-    protected var demoMode = true
     private var restoringSession = false
     private var restoreError: String? = null
     private var authErrorText: String? = null
-    private var savedAuthUrl: String = SupabaseConfig.DEFAULT_URL
-    private var savedAuthKey: String = ""
     private var savedAuthEmail: String = ""
 
-    private lateinit var data: ScreenData
+    private var data = ScreenData()
     private lateinit var actions: MealActions
     private var remoteLoaded = false
 
@@ -83,11 +77,7 @@ open class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = DemoStore(this)
         if (savedInstanceState != null) {
-            demoMode = savedInstanceState.getBoolean("demoMode", false)
-            savedAuthUrl = savedInstanceState.getString("authUrl", SupabaseConfig.DEFAULT_URL)
-            savedAuthKey = savedInstanceState.getString("authKey", "")
             savedAuthEmail = savedInstanceState.getString("authEmail", "")
             if (savedInstanceState.getBoolean("supabaseSession") == (RepositoryProvider.remote != null)) {
                 role = savedInstanceState.getInt("role")
@@ -98,18 +88,15 @@ open class MainActivity : Activity() {
                 drafts = savedInstanceState.getBundle("drafts") ?: Bundle()
                 back = savedInstanceState.getStringArrayList("back") ?: arrayListOf()
                 filter = savedInstanceState.getInt("filter")
-                connected = savedInstanceState.getBoolean("connected", true)
                 listFilter = savedInstanceState.getString("listFilter", "Tất cả")
             }
-        } else {
-            demoMode = false
         }
 
         setContentView(R.layout.activity_main)
         content = findViewById(R.id.content)
         nav = findViewById(R.id.bottom_nav)
         scroll = findViewById(R.id.scroll)
-        findViewById<View>(R.id.role_switch).setOnClickListener { chooseRole() }
+        findViewById<View>(R.id.role_switch).setOnClickListener { showAccountMenu() }
         val root = findViewById<View>(R.id.app_root)
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -130,28 +117,25 @@ open class MainActivity : Activity() {
         root.requestApplyInsets()
         initializeData()
 
-        when {
-            actions.connected -> refreshRemote()
-            demoMode -> render()
-            else -> {
-                val stored = RepositoryProvider.sessionStorage(this).load()
-                if (stored != null) {
-                    savedAuthUrl = stored.baseUrl
-                    savedAuthKey = stored.publishableKey
-                    savedAuthEmail = stored.email
-                    restoreSavedSession(stored)
-                } else {
-                    render()
-                }
-            }
+        if (actions.connected) {
+            refreshRemote()
+            return
+        }
+        val sessionStorage = RepositoryProvider.sessionStorage(this)
+        val stored = sessionStorage.load()
+        if (stored != null && stored.baseUrl.trimEnd('/') == SupabaseConfig.URL) {
+            savedAuthEmail = stored.email
+            restoreSavedSession(stored)
+        } else {
+            if (stored != null) sessionStorage.clear()
+            render()
         }
     }
 
-    private fun isAuthScreen(): Boolean = !actions.connected && !demoMode
+    protected open fun isAuthScreen(): Boolean = !actions.connected
 
     private fun initializeData() {
-        if (!::actions.isInitialized) actions = MealActions(this, store, ::setSnapshot)
-        if (!::data.isInitialized) data = if (actions.connected) ScreenData() else store
+        if (!::actions.isInitialized) actions = MealActions(this, ::setSnapshot)
     }
 
     private fun setSnapshot(snapshot: ScreenData) {
@@ -160,9 +144,9 @@ open class MainActivity : Activity() {
         initControllers()
     }
 
-    private fun newRepository(url: String, key: String): SupabaseRepository {
+    private fun newRepository(): SupabaseRepository {
         val storage = RepositoryProvider.sessionStorage(this)
-        return SupabaseRepository(url, key) { updated -> storage.save(updated) }
+        return SupabaseRepository(SupabaseConfig.URL, SupabaseConfig.PUBLISHABLE_KEY, storage::save)
     }
 
     private fun restoreSavedSession(stored: StoredSession) {
@@ -170,20 +154,14 @@ open class MainActivity : Activity() {
         restoreError = null
         authErrorText = null
         render()
-        val repository = try {
-            newRepository(stored.baseUrl, stored.publishableKey)
-        } catch (_: Exception) {
-            RepositoryProvider.sessionStorage(this).clear()
-            restoringSession = false
-            render()
-            return
-        }
+        val repository = newRepository()
         actions.run({
             repository.restoreSession(stored)
             val snapshot = runCatching { repository.snapshot() }
             repository to snapshot
         }, onError = { error ->
-            if (error is IOException) {
+            val status = (error as? ApiError)?.status
+            if (error is IOException || status == 408 || status == 429 || (status != null && status in 500..599)) {
                 restoringSession = false
                 restoreError = "Không kết nối được máy chủ để khôi phục phiên. Kiểm tra mạng rồi thử lại."
                 render()
@@ -196,7 +174,6 @@ open class MainActivity : Activity() {
             }
         }) { (repo, snapshotResult) ->
             RepositoryProvider.remote = repo
-            demoMode = false
             restoringSession = false
             restoreError = null
             authErrorText = null
@@ -273,8 +250,6 @@ open class MainActivity : Activity() {
             content = content,
             drafts = drafts,
             fields = fields,
-            isConnected = { connected },
-            setConnected = { connected = it },
             onChooseCampaign = { page, includeArchived -> chooseCampaign(page, includeArchived) },
             draftKey = ::draftKey,
             onRenderRequest = { render() }
@@ -307,26 +282,11 @@ open class MainActivity : Activity() {
         accountController = AccountController(
             activity = this,
             store = data,
-            actions = actions,
             content = content,
             roles = roles,
-            onChooseRole = { chooseRole() },
             onRefresh = ::refreshRemote,
             onSignOut = ::signOut,
-            onEditProfile = ::editProfileDialog,
-            onResetDemo = {
-                store.reset()
-                drafts.clear()
-                fields.clear()
-                spinners.clear()
-                consent = null
-                filter = 0
-                campaignId = "c1"
-                registrationId = "R0013"
-                listFilter = "Tất cả"
-                connected = true
-                render()
-            }
+            onEditProfile = ::editProfileDialog
         )
     }
 
@@ -345,9 +305,6 @@ open class MainActivity : Activity() {
         capture()
         super.onSaveInstanceState(outState)
         outState.putBoolean("supabaseSession", RepositoryProvider.remote != null)
-        outState.putBoolean("demoMode", demoMode)
-        outState.putString("authUrl", savedAuthUrl)
-        outState.putString("authKey", savedAuthKey)
         outState.putString("authEmail", savedAuthEmail)
         outState.putInt("role", role)
         outState.putInt("tab", tab)
@@ -357,7 +314,6 @@ open class MainActivity : Activity() {
         outState.putBundle("drafts", drafts)
         outState.putStringArrayList("back", back)
         outState.putInt("filter", filter)
-        outState.putBoolean("connected", connected)
         outState.putString("listFilter", listFilter)
     }
 
@@ -423,36 +379,17 @@ open class MainActivity : Activity() {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(focus.windowToken, 0)
     }
 
-    private fun chooseRole() {
-        if (actions.connected) {
-            AlertDialog.Builder(this)
-                .setTitle(roles[role])
-                .setItems(arrayOf("Làm mới dữ liệu", "Sửa thông tin liên hệ", "Đăng xuất")) { _, which ->
-                    when (which) {
-                        0 -> refreshRemote()
-                        1 -> editProfileDialog()
-                        else -> signOut()
-                    }
-                }.show()
-            return
-        }
+    private fun showAccountMenu() {
+        if (isAuthScreen()) return
         AlertDialog.Builder(this)
-            .setTitle("Chọn vai trò trình diễn")
-            .setSingleChoiceItems(roles, role) { dialog, which ->
-                capture()
-                role = which
-                tab = 0
-                screen = "tab"
-                back.clear()
-                dialog.dismiss()
-                render()
-            }
-            .setNeutralButton("Đăng nhập Supabase") { _, _ ->
-                demoMode = false
-                render()
-            }
-            .setNegativeButton("Đóng", null)
-            .show()
+            .setTitle(roles[role])
+            .setItems(arrayOf("Làm mới dữ liệu", "Sửa thông tin liên hệ", "Đăng xuất")) { _, which ->
+                when (which) {
+                    0 -> refreshRemote()
+                    1 -> editProfileDialog()
+                    else -> signOut()
+                }
+            }.show()
     }
 
     private fun renderAuthScreen() {
@@ -479,14 +416,10 @@ open class MainActivity : Activity() {
             formContainer.visibility = View.VISIBLE
         }
 
-        val urlField = page.findViewById<EditText>(R.id.auth_url)
-        val keyField = page.findViewById<EditText>(R.id.auth_key)
         val emailField = page.findViewById<EditText>(R.id.auth_email)
         val passwordField = page.findViewById<EditText>(R.id.auth_password)
         val errorView = page.findViewById<TextView>(R.id.auth_error)
 
-        urlField.setText(savedAuthUrl)
-        keyField.setText(savedAuthKey)
         emailField.setText(savedAuthEmail)
 
         if (!authErrorText.isNullOrBlank()) {
@@ -496,21 +429,7 @@ open class MainActivity : Activity() {
             errorView.visibility = View.GONE
         }
 
-        fun buildRepository(): SupabaseRepository? {
-            savedAuthUrl = urlField.text.toString().trim()
-            savedAuthKey = keyField.text.toString().trim()
-            savedAuthEmail = emailField.text.toString().trim()
-            return try {
-                newRepository(savedAuthUrl, savedAuthKey)
-            } catch (error: Exception) {
-                errorView.visibility = View.VISIBLE
-                errorView.text = error.message
-                null
-            }
-        }
-
         page.findViewById<View>(R.id.auth_sign_in).setOnClickListener {
-            val repository = buildRepository() ?: return@setOnClickListener
             val address = emailField.text.toString().trim()
             val secret = passwordField.text.toString()
             if (address.isBlank() || secret.isBlank()) {
@@ -518,6 +437,8 @@ open class MainActivity : Activity() {
                 errorView.text = "Nhập đầy đủ email và mật khẩu."
                 return@setOnClickListener
             }
+            savedAuthEmail = address
+            val repository = newRepository()
             authErrorText = null
             errorView.visibility = View.GONE
             hideKeyboard()
@@ -537,7 +458,6 @@ open class MainActivity : Activity() {
             }) { (repo, snapshotResult) ->
                 passwordField.setText("")
                 RepositoryProvider.remote = repo
-                demoMode = false
                 restoreError = null
                 clearNavigation()
                 role = repo.role.index
@@ -554,7 +474,6 @@ open class MainActivity : Activity() {
         }
 
         page.findViewById<View>(R.id.auth_sign_up).setOnClickListener {
-            val repository = buildRepository() ?: return@setOnClickListener
             val address = emailField.text.toString().trim()
             val secret = passwordField.text.toString()
             if (address.isBlank() || secret.length < 8) {
@@ -562,6 +481,8 @@ open class MainActivity : Activity() {
                 errorView.text = "Nhập email và mật khẩu ít nhất 8 ký tự."
                 return@setOnClickListener
             }
+            savedAuthEmail = address
+            val repository = newRepository()
             hideKeyboard()
             actions.run({ repository.signUp(address, secret) }) {
                 verifyEmailDialog(repository, address, null)
@@ -569,29 +490,18 @@ open class MainActivity : Activity() {
         }
 
         page.findViewById<View>(R.id.auth_forgot_password).setOnClickListener {
-            val repository = buildRepository() ?: return@setOnClickListener
             val address = emailField.text.toString().trim()
             if (address.isBlank()) {
                 errorView.visibility = View.VISIBLE
                 errorView.text = "Nhập email cần khôi phục mật khẩu."
                 return@setOnClickListener
             }
+            savedAuthEmail = address
+            val repository = newRepository()
             hideKeyboard()
             actions.run({ repository.requestPasswordReset(address) }) {
                 verifyEmailDialog(repository, address, passwordField)
             }
-        }
-
-        page.findViewById<View>(R.id.auth_demo_mode).setOnClickListener {
-            hideKeyboard()
-            RepositoryProvider.nextGeneration()
-            demoMode = true
-            restoringSession = false
-            restoreError = null
-            authErrorText = null
-            data = store
-            initControllers()
-            render()
         }
     }
 
@@ -695,13 +605,12 @@ open class MainActivity : Activity() {
         RepositoryProvider.sessionStorage(this).clear()
         val previous = RepositoryProvider.remote
         RepositoryProvider.remote = null
-        demoMode = false
         restoringSession = false
         restoreError = null
         authErrorText = null
         clearNavigation()
         role = 0
-        data = store
+        data = ScreenData()
         remoteLoaded = false
         initControllers()
         render()
@@ -719,6 +628,7 @@ open class MainActivity : Activity() {
         val remote = RepositoryProvider.remote ?: return
         capture()
         actions.run({ remote.snapshot() }, onError = { error ->
+            remoteLoaded = false
             render()
             actions.showError(error)
         }) { snapshot ->
@@ -742,6 +652,9 @@ open class MainActivity : Activity() {
         consent = null
         content.removeAllViews()
 
+        val statusLabel = findViewById<TextView>(R.id.connection_status)
+        statusLabel.visibility = if (actions.connected && remoteLoaded) View.VISIBLE else View.GONE
+
         val roleSwitch = findViewById<View>(R.id.role_switch)
         if (isAuthScreen()) {
             roleSwitch.visibility = View.GONE
@@ -757,7 +670,12 @@ open class MainActivity : Activity() {
         UiUtils.text(findViewById(R.id.app_root), R.id.role_switch, "${shortRoles[role]} \u25BE")
         drawNav()
         if (actions.connected && !remoteLoaded) {
-            UiUtils.empty(layoutInflater, content, "Chưa tải được dữ liệu", "Chọn Làm mới ở menu tài khoản.")
+            val retryCard = UiUtils.inflate(layoutInflater, R.layout.item_empty, content)
+            UiUtils.text(retryCard, R.id.empty_title, "Chưa tải được dữ liệu Supabase")
+            UiUtils.text(retryCard, R.id.empty_subtitle, "Kiểm tra kết nối mạng rồi thử lại.")
+            UiUtils.visible(retryCard, R.id.empty_retry, true)
+            UiUtils.click(retryCard, R.id.empty_retry, ::refreshRemote)
+            updateBackHandler()
             return
         }
         if (actions.connected && data.campaigns.isEmpty() && screen != "create" && tab != 3) {

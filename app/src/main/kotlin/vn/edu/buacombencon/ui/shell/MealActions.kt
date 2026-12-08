@@ -12,7 +12,6 @@ import java.util.concurrent.Executors
 
 internal class MealActions(
     private val activity: Activity,
-    private val demo: DemoStore,
     private val update: (ScreenData) -> Unit
 ) {
     private val worker = Executors.newSingleThreadExecutor()
@@ -79,18 +78,10 @@ internal class MealActions(
         complete: Boolean = true,
         onRegistered: (String) -> Unit
     ) {
-        if (connected) {
-            action("submit_registration", "p_campaign_id" to campaignId, "p_recipient_name" to name,
-                "p_phone" to phone, "p_note" to note, "p_is_assisted" to assisted,
-                "p_consent" to true, "p_is_complete" to complete) {
-                onRegistered(it.getString("id"))
-            }
-        } else {
-            try {
-                onRegistered(demo.register(campaignId, name, phone, note, !assisted, assisted, complete).id)
-            } catch (error: IllegalStateException) {
-                showError(error)
-            }
+        action("submit_registration", "p_campaign_id" to campaignId, "p_recipient_name" to name,
+            "p_phone" to phone, "p_note" to note, "p_is_assisted" to assisted,
+            "p_consent" to true, "p_is_complete" to complete) {
+            onRegistered(it.getString("id"))
         }
     }
 
@@ -136,31 +127,18 @@ internal class MealActions(
         note: String,
         onDone: () -> Unit
     ) {
-        if (connected) {
-            action(
-                "update_campaign_self_supply",
-                "p_campaign_id" to campaign.id,
-                "p_self_prepared" to selfPrepared,
-                "p_prepared" to prepared,
-                "p_note" to note
-            ) { onDone() }
-        } else {
-            updateSupply(campaign, selfPrepared, prepared, note, onDone)
-        }
+        action(
+            "update_campaign_self_supply",
+            "p_campaign_id" to campaign.id,
+            "p_self_prepared" to selfPrepared,
+            "p_prepared" to prepared,
+            "p_note" to note
+        ) { onDone() }
     }
 
     fun updateSupply(campaign: DemoStore.Campaign, confirmed: Int, prepared: Int, note: String, onDone: () -> Unit) {
-        if (connected) {
-            action("update_campaign_supply", "p_campaign_id" to campaign.id,
-                "p_confirmed" to confirmed, "p_prepared" to prepared, "p_note" to note) { onDone() }
-        } else {
-            val error = demo.updateSupply(campaign, confirmed, prepared, note)
-            if (error != null) {
-                showError(IllegalStateException(error))
-                return
-            }
-            onDone()
-        }
+        action("update_campaign_supply", "p_campaign_id" to campaign.id,
+            "p_confirmed" to confirmed, "p_prepared" to prepared, "p_note" to note) { onDone() }
     }
 
     fun showError(error: Exception) {

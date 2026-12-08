@@ -111,13 +111,13 @@ internal class CaregiverController(
         UiUtils.text(page, R.id.detail_location, campaign.location)
         UiUtils.text(
             page, R.id.detail_registration_info,
-            "Hạn đăng ký: ${campaign.deadline}.\nĐơn vị tổ chức: Nhóm hỗ trợ An Tâm (mẫu).\nSố suất xác nhận cung cấp: ${campaign.confirmed}."
+            "Hạn đăng ký: ${campaign.deadline}.\nSố suất xác nhận cung cấp: ${campaign.confirmed}."
         )
         UiUtils.text(page, R.id.detail_rules, campaign.rules)
         UiUtils.click(page, R.id.contact_action) {
             UiUtils.info(
                 activity, "Đầu mối hỗ trợ",
-                "Bàn điều phối tại điểm phát An Tâm (mẫu). Chưa có số điện thoại thật được xác nhận."
+                "Liên hệ bàn điều phối tại ${campaign.location}."
             )
         }
         val reg = store.mine(campaign.id)

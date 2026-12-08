@@ -38,9 +38,8 @@ internal class SupabaseRepository(
         private set
 
     init {
-        require(base.userInfo == null && base.query == null && base.ref == null &&
-            (base.protocol == "https" || (base.protocol == "http" && base.host in setOf("10.0.2.2", "127.0.0.1", "localhost")))) {
-            "Dùng HTTPS hoặc địa chỉ Supabase local."
+        require(base.protocol == "https" && base.userInfo == null && base.query == null && base.ref == null) {
+            "Supabase phải sử dụng HTTPS."
         }
         require(publishableKey.isNotBlank()) { "Nhập publishable key hoặc anon key." }
     }
@@ -296,7 +295,7 @@ internal class SupabaseRepository(
             val error = runCatching { JSONObject(message) }.getOrNull()
             throw ApiError(error?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: error?.optString("msg")?.takeIf { it.isNotBlank() }
-                ?: "Supabase trả về HTTP $status.")
+                ?: "Supabase trả về HTTP $status.", status)
         } finally {
             connection.disconnect()
         }
@@ -306,4 +305,4 @@ internal class SupabaseRepository(
         JSONObject().apply { for ((name, value) in pairs) put(name, value ?: JSONObject.NULL) }
 }
 
-internal class ApiError(message: String) : IllegalStateException(message)
+internal class ApiError(message: String, val status: Int? = null) : IllegalStateException(message)

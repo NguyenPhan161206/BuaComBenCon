@@ -19,7 +19,7 @@
         android:layout_marginTop="8dp" />
     <vn.edu.buacombencon.UiTextView
         style="@style/UiText"
-        android:text="Kết quả tổng hợp từ nhóm tổ chức · Dữ liệu mẫu"
+        android:text="Kết quả tổng hợp từ nhóm tổ chức"
         android:id="@+id/page_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -30,4 +30,9 @@
         android:textColor="@color/muted"
         android:fontFamily="sans-serif"
         android:layout_marginTop="12dp" />
+    <vn.edu.buacombencon.UiButton
+        android:id="@+id/empty_retry"
+        style="@style/UiPrimaryButton"
+        android:text="Thử lại"
+        android:visibility="gone" />
 </LinearLayout>
