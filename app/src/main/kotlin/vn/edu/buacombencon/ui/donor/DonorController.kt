@@ -296,12 +296,15 @@ internal class DonorController(
 
     private fun loadPublishedReports(container: LinearLayout) {
         val remote = checkNotNull(RepositoryProvider.remote)
-        actions.run({ remote.rpc("list_published_campaign_reports").getJSONArray("reports") }, onError = { error ->
+        actions.run(remote::publishedCampaignReports, onError = { error ->
             if (!container.isAttachedToWindow) return@run
             container.removeAllViews()
             val retry = UiUtils.inflate(activity.layoutInflater, R.layout.item_empty, container)
             UiUtils.text(retry, R.id.empty_title, "Chưa tải được báo cáo")
-            UiUtils.text(retry, R.id.empty_subtitle, error.message.orEmpty())
+            val message = if (error is java.net.SocketTimeoutException) {
+                "Supabase phản hồi quá chậm. Bạn có thể thử tải lại báo cáo."
+            } else error.message.orEmpty()
+            UiUtils.text(retry, R.id.empty_subtitle, message)
             UiUtils.visible(retry, R.id.empty_retry, true)
             UiUtils.click(retry, R.id.empty_retry) {
                 container.removeAllViews()

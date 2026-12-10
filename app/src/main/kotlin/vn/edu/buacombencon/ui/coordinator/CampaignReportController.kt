@@ -11,9 +11,11 @@ import android.widget.TextView
 import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.data.RepositoryProvider
+import vn.edu.buacombencon.data.remote.SupabaseRepository
 import vn.edu.buacombencon.domain.model.parseServerTimestamp
 import vn.edu.buacombencon.ui.shell.MealActions
 import vn.edu.buacombencon.ui.shell.UiUtils
+import java.net.SocketTimeoutException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -31,14 +33,25 @@ internal class CampaignReportController(
         .withZone(ZoneId.of("Asia/Ho_Chi_Minh"))
 
     fun open(campaign: DemoStore.Campaign) {
-        if (campaign.closed) loadReport(campaign) else read("preview_campaign_report", campaign.id) { preview ->
-            showClosingPreview(campaign, preview)
+        if (campaign.closed) {
+            loadReport(campaign)
+        } else {
+            read({ it.previewCampaignReport(campaign.id) }) { preview -> showClosingPreview(campaign, preview) }
         }
     }
 
-    private fun read(name: String, campaignId: String, onSuccess: (JSONObject) -> Unit) {
+    private fun read(load: (SupabaseRepository) -> JSONObject, onSuccess: (JSONObject) -> Unit) {
         val remote = checkNotNull(RepositoryProvider.remote)
-        actions.run({ remote.rpc(name, "p_campaign_id" to campaignId) }, onSuccess = onSuccess)
+        actions.run({ load(remote) }, onError = { error ->
+            if (error is SocketTimeoutException) {
+                AlertDialog.Builder(activity).setTitle("Chưa tải được báo cáo")
+                    .setMessage("Supabase phản hồi quá chậm. Bạn có thể thử tải lại báo cáo.")
+                    .setNegativeButton("Đóng", null)
+                    .setPositiveButton("Thử lại") { _, _ -> read(load, onSuccess) }.show()
+            } else {
+                actions.showError(error)
+            }
+        }, onSuccess = onSuccess)
     }
 
     private fun figures(report: JSONObject): String =
@@ -80,8 +93,8 @@ internal class CampaignReportController(
         }
     }
 
-    private fun loadReport(campaign: DemoStore.Campaign) = read("get_campaign_report", campaign.id) { report ->
-        showReport(campaign, report)
+    private fun loadReport(campaign: DemoStore.Campaign) {
+        read({ it.campaignReport(campaign.id) }) { report -> showReport(campaign, report) }
     }
 
     private fun showReport(campaign: DemoStore.Campaign, report: JSONObject) {
@@ -125,11 +138,13 @@ internal class CampaignReportController(
         AlertDialog.Builder(activity).setTitle("Điều chỉnh báo cáo")
             .setItems(arrayOf("Sửa ghi chú", "Tính lại từ dữ liệu đã lưu")) { _, which ->
                 if (which == 0) revisionForm(campaign, current, null)
-                else read("preview_campaign_report", campaign.id) { preview ->
-                    if (preview.getInt("current_version") == current.getInt("version")) {
-                        revisionForm(campaign, current, preview)
-                    } else {
-                        UiUtils.info(activity, "Bản chốt đã thay đổi", "Mở lại báo cáo để tải phiên bản hiện hành.")
+                else {
+                    read({ it.previewCampaignReport(campaign.id) }) { preview ->
+                        if (preview.getInt("current_version") == current.getInt("version")) {
+                            revisionForm(campaign, current, preview)
+                        } else {
+                            UiUtils.info(activity, "Bản chốt đã thay đổi", "Mở lại báo cáo để tải phiên bản hiện hành.")
+                        }
                     }
                 }
             }.setNegativeButton("Quay lại") { _, _ -> showReport(campaign, report) }.show()

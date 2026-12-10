@@ -1,6 +1,7 @@
 package vn.edu.buacombencon.data.remote
 
 import android.net.Uri
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import vn.edu.buacombencon.DemoStore
@@ -12,6 +13,7 @@ import vn.edu.buacombencon.domain.model.ScheduleMilestone
 import vn.edu.buacombencon.domain.model.UserRole
 import vn.edu.buacombencon.domain.model.parseServerTimestamp
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
@@ -287,6 +289,30 @@ internal class SupabaseRepository(
         return if (result.isBlank() || result == "null") JSONObject() else JSONObject(result)
     }
 
+    fun publishedCampaignReports(): JSONArray =
+        readReport("list_published_campaign_reports").getJSONArray("reports")
+
+    fun campaignReport(campaignId: String): JSONObject =
+        readReport("get_campaign_report", "p_campaign_id" to campaignId)
+
+    fun previewCampaignReport(campaignId: String): JSONObject =
+        readReport("preview_campaign_report", "p_campaign_id" to campaignId)
+
+    @Synchronized
+    private fun readReport(name: String, vararg pairs: Pair<String, Any?>): JSONObject {
+        val token = bearer()
+        val path = "/rest/v1/rpc/$name"
+        val body = payload(*pairs)
+        val response = try {
+            send(path, body, token, "POST")
+        } catch (_: SocketTimeoutException) {
+            // These RPCs only read data. Publish and revise still go through rpc() once.
+            Log.w("SupabaseReports", "Timed out reading $name, retrying once")
+            send(path, body, token, "POST")
+        }
+        return JSONObject(response)
+    }
+
     private fun loadProfile() {
         val profile = JSONArray(request("/rest/v1/profiles?select=role,full_name,phone&id=eq.${Uri.encode(userId)}", authenticated = true))
             .optJSONObject(0) ?: throw ApiError("Tài khoản chưa được cấp vai trò.")
@@ -352,8 +378,9 @@ internal class SupabaseRepository(
     private fun request(
         path: String, body: JSONObject? = null, authenticated: Boolean,
         method: String = if (body == null) "GET" else "POST"
-    ): String {
-        val token = if (authenticated) bearer() else null
+    ): String = send(path, body, if (authenticated) bearer() else null, method)
+
+    private fun send(path: String, body: JSONObject?, token: String?, method: String): String {
         val connection = URL(base.toExternalForm() + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
