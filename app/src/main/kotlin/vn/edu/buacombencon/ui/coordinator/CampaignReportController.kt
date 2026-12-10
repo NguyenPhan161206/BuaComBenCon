@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
+import vn.edu.buacombencon.R
 import vn.edu.buacombencon.DemoStore
 import vn.edu.buacombencon.data.RepositoryProvider
 import vn.edu.buacombencon.data.remote.SupabaseRepository
@@ -38,6 +39,36 @@ internal class CampaignReportController(
         } else {
             read({ it.previewCampaignReport(campaign.id) }) { preview -> showClosingPreview(campaign, preview) }
         }
+    }
+
+    fun renderClosedReport(campaign: DemoStore.Campaign, container: LinearLayout) {
+        fun load() {
+            val remote = checkNotNull(RepositoryProvider.remote)
+            actions.run({ remote.campaignReport(campaign.id) }, onError = { error ->
+                if (!container.isAttachedToWindow) return@run
+                container.removeAllViews()
+                val retry = UiUtils.inflate(activity.layoutInflater, R.layout.item_empty, container)
+                UiUtils.text(retry, R.id.empty_title, "Chưa tải được bản chốt")
+                UiUtils.text(retry, R.id.empty_subtitle,
+                    if (error is SocketTimeoutException) "Supabase phản hồi quá chậm." else error.message.orEmpty())
+                UiUtils.visible(retry, R.id.empty_retry, true)
+                UiUtils.click(retry, R.id.empty_retry, ::load)
+            }) { report ->
+                if (!container.isAttachedToWindow) return@run
+                val current = report.getJSONArray("versions").getJSONObject(0)
+                val version = current.getInt("version")
+                container.removeAllViews()
+                val panel = UiUtils.inflate(activity.layoutInflater, R.layout.item_closed_campaign_report, container)
+                UiUtils.text(panel, R.id.closed_report_status,
+                    "Bản chốt · Phiên bản $version\n${publicationStatus(report)}")
+                UiUtils.text(panel, R.id.closed_report_figures, figures(current))
+                UiUtils.click(panel, R.id.closed_report_view) { showVersion(campaign, current) }
+                UiUtils.click(panel, R.id.closed_report_edit) { chooseRevision(campaign, report, current, ::load) }
+                UiUtils.click(panel, R.id.closed_report_history) { history(campaign, report, true) }
+                UiUtils.click(panel, R.id.closed_report_preview) { publishPreview(campaign, report, current, ::load) }
+            }
+        }
+        load()
     }
 
     private fun read(load: (SupabaseRepository) -> JSONObject, onSuccess: (JSONObject) -> Unit) {
@@ -101,15 +132,11 @@ internal class CampaignReportController(
         val entries = report.getJSONArray("versions")
         val current = entries.getJSONObject(0)
         val version = current.getInt("version")
-        val published = report.optInt("published_version", 0)
-        val status = if (published == 0) "Chưa công bố" else "Đang công bố phiên bản $published"
         val options = arrayOf("Xem bản chốt", "Xem trước báo cáo công bố", "Điều chỉnh báo cáo", "Lịch sử điều chỉnh")
-        AlertDialog.Builder(activity).setTitle("Đã đối chiếu · Phiên bản $version\n${campaign.title}\n$status")
+        AlertDialog.Builder(activity).setTitle("Đã đối chiếu · Phiên bản $version\n${campaign.title}\n${publicationStatus(report)}")
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> AlertDialog.Builder(activity).setTitle("Bản chốt · Phiên bản $version")
-                        .setMessage(versionDetails(current))
-                        .setPositiveButton("Quay lại") { _, _ -> showReport(campaign, report) }.show()
+                    0 -> showVersion(campaign, current) { showReport(campaign, report) }
                     1 -> publishPreview(campaign, report, current)
                     2 -> chooseRevision(campaign, report, current)
                     3 -> history(campaign, report)
@@ -118,39 +145,61 @@ internal class CampaignReportController(
             .setNegativeButton("Đóng", null).show()
     }
 
-    private fun publishPreview(campaign: DemoStore.Campaign, report: JSONObject, current: JSONObject) {
+    private fun publicationStatus(report: JSONObject): String {
+        val published = report.optInt("published_version", 0)
+        return if (published == 0) "Chưa công bố" else "Đang công bố phiên bản $published"
+    }
+
+    private fun showVersion(campaign: DemoStore.Campaign, current: JSONObject, onBack: (() -> Unit)? = null) {
+        val version = current.getInt("version")
+        AlertDialog.Builder(activity).setTitle("Bản chốt · Phiên bản $version")
+            .setMessage("${campaign.title}\n\n${versionDetails(current)}")
+            .setPositiveButton(if (onBack == null) "Đóng" else "Quay lại") { _, _ -> onBack?.invoke() }.show()
+    }
+
+    private fun publishPreview(
+        campaign: DemoStore.Campaign, report: JSONObject, current: JSONObject, reloadPanel: (() -> Unit)? = null
+    ) {
         val version = current.getInt("version")
         val builder = AlertDialog.Builder(activity).setTitle("Xem trước · Phiên bản $version")
             .setMessage("${campaign.title}\n\n${figures(current)}\n\nGhi chú công khai\n${note(current, "public_note")}")
-            .setNegativeButton("Quay lại") { _, _ -> showReport(campaign, report) }
+            .setNegativeButton(if (reloadPanel == null) "Quay lại" else "Đóng") { _, _ ->
+                if (reloadPanel == null) showReport(campaign, report)
+            }
         if (report.optInt("published_version") != version) {
             builder.setPositiveButton("Công bố báo cáo") { _, _ ->
                 actions.action("publish_campaign_report", "p_campaign_id" to campaign.id, "p_expected_version" to version) {
                     UiUtils.toast(activity, "Đã công bố phiên bản $version.")
-                    showReport(campaign, it)
+                    if (reloadPanel == null) showReport(campaign, it) else reloadPanel()
                 }
             }
         }
         builder.show()
     }
 
-    private fun chooseRevision(campaign: DemoStore.Campaign, report: JSONObject, current: JSONObject) {
+    private fun chooseRevision(
+        campaign: DemoStore.Campaign, report: JSONObject, current: JSONObject, reloadPanel: (() -> Unit)? = null
+    ) {
         AlertDialog.Builder(activity).setTitle("Điều chỉnh báo cáo")
             .setItems(arrayOf("Sửa ghi chú", "Tính lại từ dữ liệu đã lưu")) { _, which ->
-                if (which == 0) revisionForm(campaign, current, null)
+                if (which == 0) revisionForm(campaign, current, null, reloadPanel)
                 else {
                     read({ it.previewCampaignReport(campaign.id) }) { preview ->
                         if (preview.getInt("current_version") == current.getInt("version")) {
-                            revisionForm(campaign, current, preview)
+                            revisionForm(campaign, current, preview, reloadPanel)
                         } else {
                             UiUtils.info(activity, "Bản chốt đã thay đổi", "Mở lại báo cáo để tải phiên bản hiện hành.")
                         }
                     }
                 }
-            }.setNegativeButton("Quay lại") { _, _ -> showReport(campaign, report) }.show()
+            }.setNegativeButton(if (reloadPanel == null) "Quay lại" else "Đóng") { _, _ ->
+                if (reloadPanel == null) showReport(campaign, report)
+            }.show()
     }
 
-    private fun revisionForm(campaign: DemoStore.Campaign, current: JSONObject, recalculated: JSONObject?) {
+    private fun revisionForm(
+        campaign: DemoStore.Campaign, current: JSONObject, recalculated: JSONObject?, reloadPanel: (() -> Unit)?
+    ) {
         val form = form()
         val type = if (recalculated == null) "NOTES" else "RECALCULATE"
         val version = current.getInt("version")
@@ -167,7 +216,7 @@ internal class CampaignReportController(
         val reason = field(form, "Lý do điều chỉnh · Bắt buộc", 1000)
         var previousInput: List<String?>? = null
         var requestId = UUID.randomUUID().toString()
-        val editor = AlertDialog.Builder(activity).setTitle("Điều chỉnh · Phiên bản $version")
+        val editor = AlertDialog.Builder(activity).setTitle("Điều chỉnh · Phiên bản $version\n${campaign.title}")
             .setView(scroll(form)).setNegativeButton("Hủy", null).setPositiveButton("Xem thay đổi", null).show()
         editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val why = reason.text.toString().trim()
@@ -194,17 +243,17 @@ internal class CampaignReportController(
                         editor.dismiss()
                         UiUtils.toast(activity, if (result.getBoolean("changed"))
                             "Đã lưu phiên bản ${result.getInt("version")}." else "Bản chốt giữ nguyên.")
-                        loadReport(campaign)
+                        if (reloadPanel == null) loadReport(campaign) else reloadPanel()
                     }
                 }.show()
         }
     }
 
-    private fun history(campaign: DemoStore.Campaign, report: JSONObject) {
+    private fun history(campaign: DemoStore.Campaign, report: JSONObject, fromPanel: Boolean = false) {
         val entries = report.getJSONArray("versions")
         val versions = List(entries.length()) { entries.getJSONObject(it) }
         val names = versions.map { "Phiên bản ${it.getInt("version")} · ${time(it.getString("created_at"))}" }
-        AlertDialog.Builder(activity).setTitle("Lịch sử điều chỉnh").setItems(names.toTypedArray()) { _, index ->
+        AlertDialog.Builder(activity).setTitle("Lịch sử điều chỉnh\n${campaign.title}").setItems(names.toTypedArray()) { _, index ->
             val entry = versions[index]
             val previous = versions.getOrNull(index + 1)
             val type = when (entry.getString("change_type")) {
@@ -217,8 +266,10 @@ internal class CampaignReportController(
                     noteChanges(previous, entry) else changes(previous, entry)
             AlertDialog.Builder(activity).setTitle(names[index])
                 .setMessage("$type · ${entry.getString("author")}\n\n$details")
-                .setPositiveButton("Quay lại") { _, _ -> history(campaign, report) }.show()
-        }.setNegativeButton("Quay lại") { _, _ -> showReport(campaign, report) }.show()
+                .setPositiveButton("Quay lại") { _, _ -> history(campaign, report, fromPanel) }.show()
+        }.setNegativeButton(if (fromPanel) "Đóng" else "Quay lại") { _, _ ->
+            if (!fromPanel) showReport(campaign, report)
+        }.show()
     }
 
     private fun changes(before: JSONObject, after: JSONObject): String =

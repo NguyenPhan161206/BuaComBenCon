@@ -868,7 +868,7 @@ open class MainActivity : Activity() {
             1 -> when (tab) {
                 0 -> coordinatorController.renderDashboard()
                 1 -> coordinatorController.renderCampaigns()
-                else -> donorController.renderReports(::editSupply, reportController::open)
+                else -> donorController.renderReports(::editSupply, reportController::open, reportController::renderClosedReport)
             }
             2 -> when (tab) {
                 0 -> volunteerController.renderDistribution()

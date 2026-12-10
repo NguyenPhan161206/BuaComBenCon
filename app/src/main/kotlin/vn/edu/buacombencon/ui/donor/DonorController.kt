@@ -252,14 +252,19 @@ internal class DonorController(
 
     fun renderReports(
         onEditSupply: ((DemoStore.Campaign) -> Unit)?,
-        onReport: ((DemoStore.Campaign) -> Unit)? = null
+        onReport: ((DemoStore.Campaign) -> Unit)? = null,
+        onClosedReport: ((DemoStore.Campaign, LinearLayout) -> Unit)? = null
     ) {
         val page = activity.layoutInflater.inflate(R.layout.screen_reports, content, true)
         val container = page.findViewById<LinearLayout>(R.id.report_container)
         if (actions.connected && onEditSupply == null) {
+            UiUtils.text(page, R.id.page_subtitle, "Báo cáo tổng hợp đã công bố")
             UiUtils.visible(page, R.id.campaign_picker, false)
             bindPublishedReports(page, container)
             return
+        }
+        if (actions.connected) {
+            UiUtils.text(page, R.id.page_subtitle, "Chọn đợt để xem số liệu, bản chốt và lịch sử điều chỉnh.")
         }
         val selected = onChooseCampaign(page, true)
         if (selected == null) {
@@ -267,6 +272,10 @@ internal class DonorController(
             return
         }
         val campaign = store.campaign(selected)
+        if (actions.connected && campaign.closed && onClosedReport != null) {
+            onClosedReport(campaign, container)
+            return
+        }
         if (!campaign.closed) renderReportCard(container, campaign)
         if (onEditSupply != null && (!actions.connected || !campaign.archived)) {
             UiUtils.visible(page, R.id.report_edit_action, true)

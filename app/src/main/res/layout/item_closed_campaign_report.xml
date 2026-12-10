@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/card_white"
+    android:padding="16dp">
+
+    <vn.edu.buacombencon.UiTextView
+        android:id="@+id/closed_report_status"
+        style="@style/UiText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/green"
+        android:textSize="16sp"
+        android:fontFamily="sans-serif-medium" />
+
+    <vn.edu.buacombencon.UiTextView
+        android:id="@+id/closed_report_figures"
+        style="@style/UiText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="12dp"
+        android:textColor="@color/ink"
+        android:lineSpacingExtra="4dp" />
+
+    <vn.edu.buacombencon.UiButton
+        android:id="@+id/closed_report_view"
+        style="@style/UiSecondaryButton"
+        android:text="Xem bản chốt" />
+
+    <vn.edu.buacombencon.UiButton
+        android:id="@+id/closed_report_edit"
+        style="@style/UiSecondaryButton"
+        android:text="Điều chỉnh báo cáo" />
+
+    <vn.edu.buacombencon.UiButton
+        android:id="@+id/closed_report_history"
+        style="@style/UiSecondaryButton"
+        android:text="Lịch sử điều chỉnh" />
+
+    <vn.edu.buacombencon.UiButton
+        android:id="@+id/closed_report_preview"
+        style="@style/UiSecondaryButton"
+        android:text="Xem trước báo cáo công bố" />
+</LinearLayout>
