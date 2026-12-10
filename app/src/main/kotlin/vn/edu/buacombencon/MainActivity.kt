@@ -24,6 +24,7 @@ import vn.edu.buacombencon.data.remote.ApiError
 import vn.edu.buacombencon.data.remote.StoredSession
 import vn.edu.buacombencon.data.remote.SupabaseConfig
 import vn.edu.buacombencon.data.remote.SupabaseRepository
+import vn.edu.buacombencon.data.remote.retrySessionRead
 import vn.edu.buacombencon.ui.account.AccountController
 import vn.edu.buacombencon.ui.caregiver.CaregiverController
 import vn.edu.buacombencon.ui.caregiver.NotificationInbox
@@ -171,7 +172,10 @@ open class MainActivity : Activity() {
 
     private fun newRepository(): SupabaseRepository {
         val storage = RepositoryProvider.sessionStorage(this)
-        return SupabaseRepository(SupabaseConfig.URL, SupabaseConfig.PUBLISHABLE_KEY, storage::save)
+        val generation = RepositoryProvider.currentGeneration()
+        return SupabaseRepository(SupabaseConfig.URL, SupabaseConfig.PUBLISHABLE_KEY) { session ->
+            RepositoryProvider.saveSession(storage, generation, session)
+        }
     }
 
     private fun restoreSavedSession(stored: StoredSession) {
@@ -182,7 +186,7 @@ open class MainActivity : Activity() {
         val repository = newRepository()
         actions.run({
             repository.restoreSession(stored)
-            val snapshot = runCatching { repository.snapshot() }
+            val snapshot = runCatching { retrySessionRead("initial data", repository::snapshot) }
             repository to snapshot
         }, onError = { error ->
             val status = (error as? ApiError)?.status
@@ -480,6 +484,7 @@ open class MainActivity : Activity() {
         }
 
         page.findViewById<View>(R.id.auth_sign_in).setOnClickListener {
+            if (actions.busy) return@setOnClickListener
             val address = emailField.text.toString().trim()
             val secret = passwordField.text.toString()
             if (address.isBlank() || secret.isBlank()) {
@@ -488,14 +493,14 @@ open class MainActivity : Activity() {
                 return@setOnClickListener
             }
             savedAuthEmail = address
-            val repository = newRepository()
             authErrorText = null
             errorView.visibility = View.GONE
             hideKeyboard()
             RepositoryProvider.nextGeneration()
+            val repository = newRepository()
             actions.run({
                 repository.signIn(address, secret)
-                val snapshot = runCatching { repository.snapshot() }
+                val snapshot = runCatching { retrySessionRead("initial data", repository::snapshot) }
                 repository to snapshot
             }, onError = { error ->
                 authErrorText = when (error) {
@@ -656,6 +661,7 @@ open class MainActivity : Activity() {
         RepositoryProvider.sessionStorage(this).clear()
         val previous = RepositoryProvider.remote
         RepositoryProvider.remote = null
+        savedAuthEmail = ""
         restoringSession = false
         restoreError = null
         authErrorText = null
@@ -667,7 +673,7 @@ open class MainActivity : Activity() {
         render()
 
         if (previous != null) {
-            actions.runBackground({ previous.signOut() }) { serverRevoked ->
+            actions.revokeSession({ previous.signOut() }) { serverRevoked ->
                 if (!serverRevoked) {
                     UiUtils.toast(this, "Đã đăng xuất trên máy, chưa xác nhận thu hồi phiên trên máy chủ.")
                 }

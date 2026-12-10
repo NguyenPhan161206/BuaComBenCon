@@ -16,12 +16,15 @@ internal class MealActions(
     private val update: (ScreenData) -> Unit
 ) {
     private val worker = Executors.newSingleThreadExecutor()
+    private val signOutWorker = Executors.newSingleThreadExecutor()
     private var progress: AlertDialog? = null
+    val busy: Boolean get() = progress != null
     val connected: Boolean get() = RepositoryProvider.remote != null
 
     fun close() {
         progress?.dismiss()
         worker.shutdown()
+        signOutWorker.shutdown()
     }
 
     fun <T> run(
@@ -47,11 +50,13 @@ internal class MealActions(
         }
     }
 
-    fun runBackground(task: () -> Boolean, onDone: (Boolean) -> Unit) {
-        worker.execute {
+    fun revokeSession(task: () -> Boolean, onDone: (Boolean) -> Unit) {
+        val expectedGen = RepositoryProvider.currentGeneration()
+        signOutWorker.execute {
             val ok = runCatching(task).getOrDefault(false)
             activity.runOnUiThread {
-                if (!activity.isDestroyed && !activity.isFinishing) onDone(ok)
+                if (!activity.isDestroyed && !activity.isFinishing &&
+                    expectedGen == RepositoryProvider.currentGeneration()) onDone(ok)
             }
         }
     }

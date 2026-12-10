@@ -12,6 +12,7 @@ import vn.edu.buacombencon.domain.model.MealNotification
 import vn.edu.buacombencon.domain.model.ScheduleMilestone
 import vn.edu.buacombencon.domain.model.UserRole
 import vn.edu.buacombencon.domain.model.parseServerTimestamp
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -20,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import javax.net.ssl.SSLException
 
 internal class SupabaseRepository(
     baseUrl: String,
@@ -60,7 +62,7 @@ internal class SupabaseRepository(
         userId = user.getString("id")
         userEmail = user.optString("email", email).ifBlank { email }
         applySession(session, persist = true)
-        loadProfile()
+        retrySessionRead("account profile", ::loadProfile)
     }
 
     @Synchronized
@@ -70,7 +72,7 @@ internal class SupabaseRepository(
         expiresAt = stored.expiresAt
         userId = stored.userId
         userEmail = stored.email
-        loadProfile()
+        retrySessionRead("account profile", ::loadProfile)
     }
 
     @Synchronized
@@ -79,7 +81,7 @@ internal class SupabaseRepository(
         var serverRevoked = false
         if (!token.isNullOrBlank()) {
             try {
-                request("/auth/v1/logout?scope=local", body = null, authenticated = true, method = "POST")
+                send("/auth/v1/logout?scope=local", null, bearer(persist = false), "POST")
                 serverRevoked = true
             } catch (_: Exception) {
                 serverRevoked = false
@@ -363,13 +365,13 @@ internal class SupabaseRepository(
         }
     }
 
-    private fun bearer(): String {
+    private fun bearer(persist: Boolean = true): String {
         if (expiresAt - System.currentTimeMillis() < 30_000) {
             val token = refreshToken ?: throw ApiError("Phiên đăng nhập đã hết hạn.")
             applySession(
                 JSONObject(request("/auth/v1/token?grant_type=refresh_token",
                     payload("refresh_token" to token), authenticated = false)),
-                persist = true
+                persist = persist
             )
         }
         return accessToken ?: throw ApiError("Phiên đăng nhập đã hết hạn.")
@@ -418,3 +420,21 @@ internal class SupabaseRepository(
 }
 
 internal class ApiError(message: String, val status: Int? = null) : IllegalStateException(message)
+
+// Only used for session restoration and initial reads. Password submission is explicit.
+internal fun <T> retrySessionRead(operation: String, read: () -> T): T {
+    // Give Android time to re-establish its network after a cold start.
+    for (delay in longArrayOf(1_000L, 8_000L)) {
+        try {
+            return read()
+        } catch (error: Exception) {
+            val status = (error as? ApiError)?.status
+            val temporary = error is IOException && error !is SSLException ||
+                status == 408 || status != null && status in 500..599
+            if (!temporary) throw error
+            Log.w("SupabaseSession", "Retrying $operation after a temporary connection failure")
+            Thread.sleep(delay)
+        }
+    }
+    return read()
+}

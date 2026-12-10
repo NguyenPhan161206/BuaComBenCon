@@ -94,7 +94,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:hint="Nhập mật khẩu"
-            android:inputType="textPassword" />
+            android:inputType="textPassword"
+            android:saveEnabled="false" />
 
         <TextView
             android:id="@+id/auth_error"
