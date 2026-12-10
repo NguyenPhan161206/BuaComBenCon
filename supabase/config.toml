@@ -39,20 +39,21 @@ file_size_limit = "50MiB"
 enabled = true
 site_url = "http://127.0.0.1:3000"
 jwt_expiry = 3600
-enable_signup = true
+enable_signup = false
 
 [auth.email]
 enabled = true
+enable_signup = false
 double_confirm_changes = true
 enable_confirmations = true
-
-[auth.email.template.confirmation]
-subject = "Xác nhận email Bữa cơm bên con"
-content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
 subject = "Đặt lại mật khẩu Bữa cơm bên con"
 content_path = "./supabase/templates/recovery.html"
 
 [edge_runtime]
-enabled = false
+enabled = true
+
+[functions.account-provisioning]
+# Activation is public. The function validates coordinator tokens for issuance.
+verify_jwt = false

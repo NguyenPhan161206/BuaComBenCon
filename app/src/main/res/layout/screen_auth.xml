@@ -116,12 +116,12 @@
             android:textColor="#FFFFFF" />
 
         <vn.edu.buacombencon.UiButton
-            android:id="@+id/auth_sign_up"
+            android:id="@+id/auth_activate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="#EEF5F0"
-            android:text="Tạo tài khoản (Người chăm sóc)"
+            android:text="Kích hoạt tài khoản"
             android:textColor="#163020" />
 
         <vn.edu.buacombencon.UiButton

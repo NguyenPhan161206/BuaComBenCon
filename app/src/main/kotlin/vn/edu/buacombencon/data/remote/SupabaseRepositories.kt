@@ -108,13 +108,29 @@ internal class SupabaseRepository(
         request("/auth/v1/recover", payload("email" to email), authenticated = false)
     }
 
-    fun signUp(email: String, password: String) {
-        request("/auth/v1/signup", payload("email" to email, "password" to password), authenticated = false)
+    @Synchronized
+    fun issueAccount(email: String, fullName: String, role: String, previousIssuanceId: String? = null): String {
+        val body = payload("action" to "issue", "email" to email, "fullName" to fullName, "role" to role)
+        if (previousIssuanceId != null) body.put("previousIssuanceId", previousIssuanceId)
+        return JSONObject(request("/functions/v1/account-provisioning", body, authenticated = true))
+            .getString("temporaryPassword")
     }
 
-    fun confirmSignup(email: String, code: String) {
-        request("/auth/v1/verify", payload("type" to "signup", "email" to email, "token" to code),
-            authenticated = false)
+    @Synchronized
+    fun managedAccounts(search: String, offset: Int): JSONObject =
+        JSONObject(request("/functions/v1/account-provisioning",
+            payload("action" to "list", "search" to search, "offset" to offset), authenticated = true))
+
+    @Synchronized
+    fun cancelAccountIssuance(issuanceId: String) {
+        request("/functions/v1/account-provisioning",
+            payload("action" to "cancel", "issuanceId" to issuanceId), authenticated = true)
+    }
+
+    fun activateAccount(email: String, temporaryPassword: String, password: String) {
+        request("/functions/v1/account-provisioning",
+            payload("action" to "activate", "email" to email, "temporaryPassword" to temporaryPassword,
+                "password" to password), authenticated = false)
     }
 
     fun resetPassword(email: String, code: String, newPassword: String) {

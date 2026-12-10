@@ -25,7 +25,10 @@ import vn.edu.buacombencon.data.remote.StoredSession
 import vn.edu.buacombencon.data.remote.SupabaseConfig
 import vn.edu.buacombencon.data.remote.SupabaseRepository
 import vn.edu.buacombencon.data.remote.retrySessionRead
+import vn.edu.buacombencon.domain.model.UserRole
 import vn.edu.buacombencon.ui.account.AccountController
+import vn.edu.buacombencon.ui.account.AccountProvisioningDialogs
+import vn.edu.buacombencon.ui.account.AccountManagementScreen
 import vn.edu.buacombencon.ui.caregiver.CaregiverController
 import vn.edu.buacombencon.ui.caregiver.NotificationInbox
 import vn.edu.buacombencon.ui.coordinator.CampaignReportController
@@ -316,7 +319,8 @@ open class MainActivity : Activity() {
             roles = roles,
             onRefresh = ::refreshRemote,
             onSignOut = ::signOut,
-            onEditProfile = ::editProfileDialog
+            onEditProfile = ::editProfileDialog,
+            onManageAccounts = { go("accounts") }
         )
     }
 
@@ -528,19 +532,12 @@ open class MainActivity : Activity() {
             }
         }
 
-        page.findViewById<View>(R.id.auth_sign_up).setOnClickListener {
-            val address = emailField.text.toString().trim()
-            val secret = passwordField.text.toString()
-            if (address.isBlank() || secret.length < 8) {
-                errorView.visibility = View.VISIBLE
-                errorView.text = "Nhập email và mật khẩu ít nhất 8 ký tự."
-                return@setOnClickListener
-            }
-            savedAuthEmail = address
-            val repository = newRepository()
-            hideKeyboard()
-            actions.run({ repository.signUp(address, secret) }) {
-                verifyEmailDialog(repository, address, null)
+        page.findViewById<View>(R.id.auth_activate).setOnClickListener {
+            AccountProvisioningDialogs(this, actions).activate(newRepository(), emailField.text.toString().trim()) { email ->
+                savedAuthEmail = email
+                emailField.setText(email)
+                passwordField.setText("")
+                passwordField.requestFocus()
             }
         }
 
@@ -555,7 +552,7 @@ open class MainActivity : Activity() {
             val repository = newRepository()
             hideKeyboard()
             actions.run({ repository.requestPasswordReset(address) }) {
-                verifyEmailDialog(repository, address, passwordField)
+                resetPasswordDialog(repository, address, passwordField)
             }
         }
     }
@@ -602,15 +599,13 @@ open class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun verifyEmailDialog(repository: SupabaseRepository, email: String, loginPassword: EditText?) {
-        val reset = loginPassword != null
+    private fun resetPasswordDialog(repository: SupabaseRepository, email: String, loginPassword: EditText) {
         val form = layoutInflater.inflate(R.layout.dialog_password_reset, null, false)
         val code = form.findViewById<EditText>(R.id.recovery_code)
         val password = form.findViewById<EditText>(R.id.new_password)
-        password.visibility = if (reset) View.VISIBLE else View.GONE
-        val dialog = AlertDialog.Builder(this).setTitle(if (reset) "Đặt lại mật khẩu" else "Xác nhận email")
+        val dialog = AlertDialog.Builder(this).setTitle("Đặt lại mật khẩu")
             .setMessage("Mở email đã nhận và nhập mã xác nhận.").setView(form)
-            .setPositiveButton(if (reset) "Lưu mật khẩu" else "Xác nhận", null)
+            .setPositiveButton("Lưu mật khẩu", null)
             .setNegativeButton("Quay lại", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -620,21 +615,16 @@ open class MainActivity : Activity() {
                     code.error = "Nhập mã trong email."
                     return@setOnClickListener
                 }
-                if (reset && secret.length < 8) {
+                if (secret.length < 8) {
                     password.error = "Nhập mật khẩu mới từ 8 ký tự."
                     return@setOnClickListener
                 }
                 actions.run({
-                    if (reset) repository.resetPassword(email, token, secret)
-                    else repository.confirmSignup(email, token)
+                    repository.resetPassword(email, token, secret)
                 }) {
                     dialog.dismiss()
-                    loginPassword?.setText("")
-                    UiUtils.toast(
-                        this,
-                        if (reset) "Đã đổi mật khẩu. Hãy đăng nhập lại."
-                        else "Đã xác nhận email. Bạn có thể đăng nhập."
-                    )
+                    loginPassword.setText("")
+                    UiUtils.toast(this, "Đã đổi mật khẩu. Hãy đăng nhập lại.")
                 }
             }
         }
@@ -726,7 +716,8 @@ open class MainActivity : Activity() {
         nav.visibility = View.VISIBLE
         UiUtils.text(findViewById(R.id.app_root), R.id.role_switch, "${shortRoles[role]} \u25BE")
         drawNav()
-        if (actions.connected && !remoteLoaded) {
+        val accountScreen = screen == "accounts" || screen == "tab" && tab == 3
+        if (actions.connected && !remoteLoaded && !accountScreen) {
             val retryCard = UiUtils.inflate(layoutInflater, R.layout.item_empty, content)
             UiUtils.text(retryCard, R.id.empty_title, "Chưa tải được dữ liệu Supabase")
             UiUtils.text(retryCard, R.id.empty_subtitle, "Kiểm tra kết nối mạng rồi thử lại.")
@@ -737,7 +728,7 @@ open class MainActivity : Activity() {
         }
         val independentTab = screen == "tab" && (role == 0 && tab == 1 || role in setOf(0, 3) && tab == 2 ||
             role == 3 && tab == 1 || tab == 3)
-        if (actions.connected && data.campaigns.isEmpty() && screen !in setOf("create", "notifications", "ticket") &&
+        if (actions.connected && data.campaigns.isEmpty() && screen !in setOf("create", "notifications", "ticket", "accounts") &&
             !independentTab) {
             UiUtils.empty(layoutInflater, content, "Chưa có đợt hỗ trợ", "Các đợt trong phạm vi của bạn sẽ xuất hiện ở đây.")
             if (role == 1) coordinatorController.renderCampaigns()
@@ -753,6 +744,12 @@ open class MainActivity : Activity() {
         }
         if (screen != "tab") UiUtils.click(UiUtils.inflate(layoutInflater, R.layout.item_back, content), R.id.back_button, ::navigateBack)
         when (screen) {
+            "accounts" -> {
+                val remote = RepositoryProvider.remote
+                if (remote?.role == UserRole.COORDINATOR) {
+                    AccountManagementScreen(this, actions, remote).render(content)
+                } else renderTab()
+            }
             "detail" -> detail()
             "form" -> caregiverController.renderForm(campaignId) { regId ->
                 registrationId = regId

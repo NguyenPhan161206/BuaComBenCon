@@ -35,10 +35,5 @@
             android:hint="@string/connection_password"
             android:inputType="textPassword"
             android:saveEnabled="false" />
-        <Button
-            android:id="@+id/connection_sign_up"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/connection_sign_up" />
     </LinearLayout>
 </ScrollView>

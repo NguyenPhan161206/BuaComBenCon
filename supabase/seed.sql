@@ -12,10 +12,18 @@ DECLARE
     name TEXT;
     phone TEXT;
 BEGIN
+    SET CONSTRAINTS account_provisioning.issuances_issued_by_fkey DEFERRED;
+    INSERT INTO account_provisioning.issuances (id, email, full_name, role, issued_by, expires_at)
+    VALUES
+        (caregiver, 'giadinh@buacombencon.vn', 'Người chăm sóc (mẫu)', 'caregiver', coordinator, instant + interval '1 hour'),
+        (coordinator, 'dieuphoi@buacombencon.vn', 'Điều phối viên (mẫu)', 'coordinator', coordinator, instant + interval '1 hour'),
+        (volunteer, 'tinhnguyen@buacombencon.vn', 'Tình nguyện viên (mẫu)', 'volunteer', coordinator, instant + interval '1 hour'),
+        (donor, 'nhahaotam@buacombencon.vn', 'Nhà hảo tâm (mẫu)', 'donor', coordinator, instant + interval '1 hour');
+
     INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password,
         email_confirmed_at, confirmation_token, recovery_token, email_change_token_new,
         email_change, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-    SELECT '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
+    SELECT '00000000-0000-0000-0000-000000000000', demo.id, 'authenticated', 'authenticated', demo.email,
         extensions.crypt(encode(extensions.gen_random_bytes(24), 'hex'), extensions.gen_salt('bf')),
         instant, '', '', '', '',
         '{"provider":"email","providers":["email"]}', '{}', instant, instant
@@ -27,12 +35,10 @@ BEGIN
         'email', instant, instant, instant
     FROM auth.users WHERE id IN (caregiver, coordinator, volunteer, donor);
 
-    INSERT INTO public.profiles (id, full_name, phone, role) VALUES
-        (caregiver, 'Người chăm sóc (mẫu)', '0900000013', 'caregiver'),
-        (coordinator, 'Điều phối viên (mẫu)', '0900000001', 'coordinator'),
-        (volunteer, 'Tình nguyện viên (mẫu)', '0900000002', 'volunteer'),
-        (donor, 'Nhà hảo tâm (mẫu)', '0900000003', 'donor')
-    ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, role = EXCLUDED.role;
+    UPDATE public.profiles p SET phone = demo.phone
+    FROM (VALUES (caregiver, '0900000013'), (coordinator, '0900000001'),
+        (volunteer, '0900000002'), (donor, '0900000003')) AS demo(id, phone)
+    WHERE p.id = demo.id;
 
     INSERT INTO public.campaigns (
         id, coordinator_id, title, meal, event_date, pickup_time, location,

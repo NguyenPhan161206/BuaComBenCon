@@ -14,7 +14,6 @@
     <string name="reallocate_campaign_action">Cấp lại một suất</string>
     <string name="complete_registration_action">Ghi nhận đủ thông tin</string>
     <string name="incomplete_registration">Hồ sơ tiếp nhận, còn cần bổ sung</string>
-    <string name="connection_sign_up">Tạo tài khoản người chăm sóc</string>
     <string name="recovery_code">Mã trong email</string>
     <string name="new_password">Mật khẩu mới</string>
 </resources>

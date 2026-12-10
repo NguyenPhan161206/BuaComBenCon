@@ -2,10 +2,12 @@
 BEGIN;
 SET LOCAL plpgsql.check_asserts = on;
 
+INSERT INTO account_provisioning.issuances (id, email, full_name, role, issued_by, expires_at) VALUES
+    ('11111111-1111-1111-1111-111111111112', 'qa-second-caregiver@example.test', 'Gia đình QA', 'caregiver', '22222222-2222-2222-2222-222222222222', now() + interval '1 hour'),
+    ('22222222-2222-2222-2222-222222222223', 'qa-second-coordinator@example.test', 'Điều phối QA', 'coordinator', '22222222-2222-2222-2222-222222222222', now() + interval '1 hour');
 INSERT INTO auth.users (id, email) VALUES
     ('11111111-1111-1111-1111-111111111112', 'qa-second-caregiver@example.test'),
     ('22222222-2222-2222-2222-222222222223', 'qa-second-coordinator@example.test');
-UPDATE public.profiles SET role = 'coordinator' WHERE id = '22222222-2222-2222-2222-222222222223';
 
 CREATE FUNCTION pg_temp.new_campaign(offset_time INTERVAL DEFAULT interval '1 day')
 RETURNS TEXT LANGUAGE sql AS $$

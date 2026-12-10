@@ -2,12 +2,14 @@
 BEGIN;
 SET LOCAL plpgsql.check_asserts = on;
 
+INSERT INTO account_provisioning.issuances (id, email, full_name, role, issued_by, expires_at) VALUES
+    ('11111111-1111-1111-1111-111111111112', 'qa-report-caregiver@example.test', 'Gia đình QA', 'caregiver', '22222222-2222-2222-2222-222222222222', now() + interval '1 hour'),
+    ('22222222-2222-2222-2222-222222222223', 'qa-report-coordinator@example.test', 'Điều phối QA', 'coordinator', '22222222-2222-2222-2222-222222222222', now() + interval '1 hour'),
+    ('44444444-4444-4444-4444-444444444445', 'qa-report-donor@example.test', 'Nhà hảo tâm QA', 'donor', '22222222-2222-2222-2222-222222222222', now() + interval '1 hour');
 INSERT INTO auth.users (id, email) VALUES
     ('11111111-1111-1111-1111-111111111112', 'qa-report-caregiver@example.test'),
     ('22222222-2222-2222-2222-222222222223', 'qa-report-coordinator@example.test'),
     ('44444444-4444-4444-4444-444444444445', 'qa-report-donor@example.test');
-UPDATE public.profiles SET role = 'coordinator' WHERE id = '22222222-2222-2222-2222-222222222223';
-UPDATE public.profiles SET role = 'donor' WHERE id = '44444444-4444-4444-4444-444444444445';
 UPDATE public.registrations SET user_id = '11111111-1111-1111-1111-111111111112' WHERE id = 'R0029';
 UPDATE public.registrations SET status = 'PENDING' WHERE id = 'R0030';
 INSERT INTO public.commitments (campaign_id, donor_id, donor_name, donor_phone, quantity)

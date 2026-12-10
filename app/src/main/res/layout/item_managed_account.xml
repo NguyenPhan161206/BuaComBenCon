@@ -1,0 +1,27 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/card_white"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <vn.edu.buacombencon.UiTextView
+        style="@style/UiText"
+        android:id="@+id/managed_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/ink"
+        android:textSize="17sp" />
+    <vn.edu.buacombencon.UiTextView
+        style="@style/UiText"
+        android:id="@+id/managed_details"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/muted"
+        android:textSize="14sp" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/managed_actions"
+        android:text="Thao tác lượt cấp"
+        android:visibility="gone" />
+</LinearLayout>

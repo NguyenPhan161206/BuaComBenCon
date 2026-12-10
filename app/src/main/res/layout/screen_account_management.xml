@@ -1,0 +1,42 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <vn.edu.buacombencon.UiTextView
+        style="@style/UiText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Quản lý tài khoản"
+        android:textColor="@color/ink"
+        android:textSize="29sp" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiPrimaryButton"
+        android:id="@+id/managed_issue"
+        android:text="Cấp tài khoản" />
+    <EditText
+        android:id="@+id/managed_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Tìm theo tên hoặc email"
+        android:inputType="text"
+        android:maxLength="254" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/managed_find"
+        android:text="Tìm tài khoản" />
+    <LinearLayout
+        android:id="@+id/managed_results"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/managed_previous"
+        android:text="Trang trước"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/managed_next"
+        android:text="Trang sau"
+        android:visibility="gone" />
+</LinearLayout>

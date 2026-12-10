@@ -123,6 +123,11 @@
         android:text="Sửa thông tin liên hệ" />
     <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton"
+        android:id="@+id/profile_manage_accounts_action"
+        android:text="Quản lý tài khoản"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
         android:id="@+id/profile_sign_out_action"
         android:text="Đăng xuất" />
     <vn.edu.buacombencon.UiTextView

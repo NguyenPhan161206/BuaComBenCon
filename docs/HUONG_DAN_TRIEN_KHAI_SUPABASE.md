@@ -1,4 +1,4 @@
-# Chạy và nghiệm thu Bữa cơm bên con với Supabase local
+# Chạy và nghiệm thu Bữa cơm bên con với Supabase
 
 Dùng Docker, Supabase CLI 3.3, Android SDK 36 và JDK 25 cho Gradle wrapper. Thực hiện tại thư mục gốc của dự án với dữ liệu mẫu.
 
@@ -10,7 +10,7 @@ npx --yes supabase@3.3.0 status
 ./gradlew :app:assembleDebug :app:lintDebug
 ```
 
-Lần khởi động đầu áp dụng ba migration và nạp seed. Nhánh này cập nhật trực tiếp các migration thử nghiệm trước khi gộp. Với stack local cũ dùng riêng cho dữ liệu mẫu, chạy `npx --yes supabase@3.3.0 db reset` để nạp lại. Lệnh này xóa dữ liệu của database local đích.
+Lần khởi động đầu áp dụng các migration và nạp seed. Nhánh này cập nhật trực tiếp các migration thử nghiệm trước khi gộp. Với stack local cũ dùng riêng cho dữ liệu mẫu, chạy `npx --yes supabase@3.3.0 db reset` để nạp lại. Lệnh này xóa dữ liệu của database local đích.
 
 | Thành phần | Địa chỉ mặc định |
 | --- | --- |
@@ -31,7 +31,7 @@ Bản APK hiện tại dùng dự án Supabase Cloud của nhóm. Khi kiểm th�
 
 Mỗi tài khoản seed được tạo với một mật khẩu ngẫu nhiên riêng và database chỉ lưu bản băm. Khi cần đăng nhập local, đặt mật khẩu qua luồng khôi phục với Mailpit. Supabase cấp vai trò theo tài khoản đăng nhập.
 
-## 2. Kiểm tra Auth qua Mailpit
+## 2. Đăng nhập tài khoản mẫu qua Mailpit
 
 1. Gọi `auth.resetPasswordForEmail(email)` bằng Auth client local cho tài khoản seed cần thử.
 2. Mở Mailpit và lấy mã khôi phục. Gọi `auth.verifyOtp({ email, token, type: 'recovery' })` rồi dùng phiên vừa nhận để gọi `auth.updateUser({ password })`.
@@ -63,3 +63,26 @@ BCC_QA_OUTPUT=/tmp/bcc-qa ./tools/qa/check-local.sh --render
 ```
 
 Trên emulator, kiểm tra nút Quay lại, bản nháp sau xoay màn hình và dữ liệu demo đã lưu. Layoutlib dựng XML và bộ QA kiểm tra mã QR bằng OpenCV. APK trong `apk/` thuộc bản demo trước đợt chuyển đổi. Dùng APK Gradle tại `app/build/outputs/apk/debug/app-debug.apk` để nghiệm thu kết nối.
+
+
+## Quản lý tài khoản
+
+Điều phối viên mở **Tài khoản → Quản lý tài khoản** để tìm theo tên hoặc email, xem vai trò và trạng thái, hoặc chọn **Cấp tài khoản**. Khi cấp, nhập tên, email và chọn **Điều phối viên**, **Tình nguyện viên**, **Gia đình** hoặc **Nhà hảo tâm**. Tài khoản đã kích hoạt hiển thị trong danh sách với vai trò đã cấp.
+
+Gửi riêng mật khẩu tạm cho đúng người nhận. Mật khẩu tạm chỉ hiển thị sau khi cấp, hết hạn sau 24 giờ và dùng được cho một lần kích hoạt thành công. Người nhận mở **Kích hoạt tài khoản** trên màn đăng nhập, nhập email và mật khẩu tạm, đặt mật khẩu cá nhân rồi đăng nhập. Nếu làm mất mật khẩu tạm, điều phối viên có thể **Cấp lại mật khẩu tạm** hoặc **Hủy lượt cấp** từ danh sách. Giữ luồng **Quên mật khẩu** qua email cho tài khoản đã kích hoạt.
+
+### Kiểm tra ở môi trường local
+
+Stack Supabase CLI dùng Edge Runtime và các tài khoản mẫu đã có trong seed để thử các luồng nghiệp vụ. Dùng điều phối viên mẫu đã đặt mật khẩu qua Mailpit để cấp tài khoản đầu tiên. Chạy các tệp trong `supabase/tests/` sau khi áp dụng migration và seed. `05_account_provisioning_test.sql` kiểm tra quyền, hết hạn, cấp lại, hủy lượt cấp và giới hạn thử mật khẩu.
+
+APK Gradle mặc định kết nối Supabase Cloud của nhóm. Để nghiệm thu Android trên môi trường test, dùng bản build trỏ đến địa chỉ HTTPS và publishable key của môi trường test trong `SupabaseConfig.kt`. Khóa dành cho Edge Runtime chỉ lưu trên máy chủ.
+
+Kiểm thử ngày 11/12/2026 trên stack Supabase riêng. Cả năm bộ SQL đạt. Qua HTTP, Supabase Auth và Edge Function đã cấp, kích hoạt, đăng nhập và đọc đúng vai trò cho cả bốn loại tài khoản. Đã kiểm tra chặn tự đăng ký, chặn người không phải điều phối viên, chỉ một yêu cầu kích hoạt đồng thời thành công, tìm tài khoản, cấp lại và hủy lượt cấp. Gradle build và lint đạt với 0 lỗi. Chưa thao tác luồng Android trên thiết bị và chưa chuyển đổi Supabase Cloud.
+
+### Chuyển đổi Supabase Cloud test
+
+Chỉ thực hiện sau khi người phụ trách xác nhận môi trường đích và hai UUID tài khoản test được giữ, trong đó có ít nhất một điều phối viên có thể đăng nhập. Trước khi chuyển đổi, ghi lại thời hạn JWT, trạng thái khóa hiện tại và danh sách tài khoản Auth. Thực hiện trong cửa sổ bảo trì.
+
+1. Trong **Authentication → Sign In / Providers**, tắt đăng ký người dùng mới và đăng nhập ẩn danh. Áp dụng migration rồi triển khai `account-provisioning` theo cấu hình trong repo. Edge Function tự xác thực người gọi ở các thao tác quản lý và kiểm tra vai trò từ cơ sở dữ liệu.
+2. Ban những tài khoản có từ trước ngoài hai UUID đã xác nhận qua Supabase Auth Admin. Giữ nguyên bản ghi Auth, hồ sơ và dữ liệu nghiệp vụ. Thu hồi phiên của các tài khoản đó và đợi hết thời hạn JWT đã phát trước thời điểm khóa trước khi nghiệm thu môi trường chỉ còn hai tài khoản test cũ đăng nhập được.
+3. Xác minh hai tài khoản được giữ vẫn đăng nhập được, tài khoản đã khóa và đăng ký mới bị từ chối, điều phối viên cấp được tài khoản mới, và người được cấp kích hoạt rồi đăng nhập đúng vai trò.
