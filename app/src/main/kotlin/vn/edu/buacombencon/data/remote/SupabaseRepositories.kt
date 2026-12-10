@@ -129,7 +129,11 @@ internal class SupabaseRepository(
 
     @Synchronized
     fun snapshot(): ScreenData {
-        val campaigns = rows("/rest/v1/campaigns?select=*&order=event_date.desc,id").map { row ->
+        val snapshotKey = mutableListOf<List<String>>()
+        fun trackedRows(path: String): List<JSONObject> =
+            rows(path).also { entries -> snapshotKey.add(entries.map(JSONObject::toString)) }
+
+        val campaigns = trackedRows("/rest/v1/campaigns?select=*&order=event_date.desc,id").map { row ->
             val date = LocalDate.parse(row.getString("event_date"))
             val day = ChronoUnit.DAYS.between(LocalDate.now(zone), date).toInt()
             val confirmed = row.getInt("confirmed_supply")
@@ -159,13 +163,13 @@ internal class SupabaseRepository(
             campaign.id to rpc("campaign_summary", "p_campaign_id" to campaign.id)
         } else emptyMap()
         val registrations = if (role == UserRole.VOLUNTEER || role == UserRole.DONOR) emptyList() else {
-            val tickets = rows("/rest/v1/tickets?select=registration_id,ticket_code,is_used,is_revoked&order=registration_id")
+            val tickets = trackedRows("/rest/v1/tickets?select=registration_id,ticket_code,is_used,is_revoked&order=registration_id")
                 .associateBy { it.getString("registration_id") }
-            rows("/rest/v1/registrations?select=*&order=completed_info_at.asc.nullslast,queue_number.asc")
+            trackedRows("/rest/v1/registrations?select=*&order=completed_info_at.asc.nullslast,queue_number.asc")
                 .map { row -> registration(row, tickets[row.getString("id")]) }
         }
         val commitmentList = if (role == UserRole.DONOR || role == UserRole.COORDINATOR) {
-            rows("/rest/v1/commitments?select=id,campaign_id,donor_name,donor_phone,quantity,confirmed_quantity,cadence,status,review_note,updated_at&order=created_at.desc,id")
+            trackedRows("/rest/v1/commitments?select=id,campaign_id,donor_name,donor_phone,quantity,confirmed_quantity,cadence,status,review_note,updated_at&order=created_at.desc,id")
                 .map { row ->
                     Commitment(
                         id = row.getString("id"),
@@ -187,6 +191,7 @@ internal class SupabaseRepository(
             commitmentList.any { it.campaignId !in accessibleIds }
         val closedMetadata = if (missingHistory && role in setOf(UserRole.CAREGIVER, UserRole.DONOR)) {
             val result = rpc("my_closed_campaign_metadata").getJSONArray("campaigns")
+            snapshotKey.add(listOf(result.toString()))
             List(result.length()) { index ->
                 val row = result.getJSONObject(index)
                 DemoStore.Campaign(row.getString("id"), row.getString("title"), row.getString("meal"),
@@ -200,7 +205,11 @@ internal class SupabaseRepository(
             }
         } else emptyList()
 
+        snapshotKey.add(campaigns.map { "${it.day}:${it.registrationOpen}" })
+        snapshotKey.add(summaries.values.map(JSONObject::toString))
+        snapshotKey.add(listOf(profileName, profilePhone))
         return ScreenData().apply {
+            this.snapshotKey = snapshotKey
             this.campaigns.addAll(campaigns)
             closedMetadata.associateByTo(closedCampaignMetadata) { it.id }
             this.registrations.addAll(registrations)

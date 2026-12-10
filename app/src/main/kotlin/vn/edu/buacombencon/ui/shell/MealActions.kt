@@ -18,6 +18,7 @@ internal class MealActions(
     private val worker = Executors.newSingleThreadExecutor()
     private val signOutWorker = Executors.newSingleThreadExecutor()
     private var progress: AlertDialog? = null
+    private var polling = false
     val busy: Boolean get() = progress != null
     val connected: Boolean get() = RepositoryProvider.remote != null
 
@@ -46,6 +47,20 @@ internal class MealActions(
                 result.fold(onSuccess) { failure ->
                     onError(failure as? Exception ?: throw failure)
                 }
+            }
+        }
+    }
+
+    fun <T> poll(task: () -> T, onSuccess: (T) -> Unit) {
+        if (busy || polling) return
+        val generation = RepositoryProvider.currentGeneration()
+        polling = true
+        worker.execute {
+            val result = runCatching(task)
+            activity.runOnUiThread {
+                polling = false
+                if (!activity.isDestroyed && !activity.isFinishing && !busy &&
+                    generation == RepositoryProvider.currentGeneration()) result.onSuccess(onSuccess)
             }
         }
     }

@@ -42,7 +42,7 @@ internal class DonorController(
         val list = page.findViewById<LinearLayout>(R.id.donor_campaign_list)
         for (campaign in store.campaigns) {
             if (campaign.archived) continue
-            val card = activity.layoutInflater.inflate(R.layout.item_donor_campaign, list, true)
+            val card = UiUtils.inflate(activity.layoutInflater, R.layout.item_donor_campaign, list)
             UiUtils.text(card, R.id.campaign_title, campaign.title)
             UiUtils.text(card, R.id.campaign_time, "${campaign.date()} · ${campaign.meal}")
             UiUtils.metrics(card, arrayOf("Cam kết", "Đã xác nhận"), intArrayOf(campaign.pledged, campaign.confirmed))
@@ -288,7 +288,12 @@ internal class DonorController(
         else renderReportCard(container, store.campaign("c0"))
     }
 
+    private var publishedReportsContainer: LinearLayout? = null
+    private var publishedReportsKey: String? = null
+
     private fun bindPublishedReports(page: View, container: LinearLayout) {
+        publishedReportsContainer = container
+        publishedReportsKey = null
         UiUtils.visible(page, R.id.refresh_reports_action, true)
         UiUtils.click(page, R.id.refresh_reports_action) { loadPublishedReports(container) }
         loadPublishedReports(container)
@@ -298,6 +303,7 @@ internal class DonorController(
         val remote = checkNotNull(RepositoryProvider.remote)
         actions.run(remote::publishedCampaignReports, onError = { error ->
             if (!container.isAttachedToWindow) return@run
+            publishedReportsKey = null
             container.removeAllViews()
             val retry = UiUtils.inflate(activity.layoutInflater, R.layout.item_empty, container)
             UiUtils.text(retry, R.id.empty_title, "Chưa tải được báo cáo")
@@ -311,13 +317,26 @@ internal class DonorController(
                 loadPublishedReports(container)
             }
         }) { reports ->
-            if (!container.isAttachedToWindow) return@run
-            container.removeAllViews()
-            if (reports.length() == 0) {
-                UiUtils.empty(activity.layoutInflater, container, "Chưa có báo cáo công bố", "Báo cáo xuất hiện sau khi đơn vị công bố.")
-            }
-            for (index in 0 until reports.length()) renderPublishedCard(container, reports.getJSONObject(index))
+            showPublishedReports(container, reports)
         }
+    }
+
+    fun pollPublishedReports() {
+        val remote = RepositoryProvider.remote ?: return
+        val container = publishedReportsContainer?.takeIf { it.isAttachedToWindow } ?: return
+        actions.poll(remote::publishedCampaignReports) { reports -> showPublishedReports(container, reports) }
+    }
+
+    private fun showPublishedReports(container: LinearLayout, reports: org.json.JSONArray) {
+        if (!container.isAttachedToWindow) return
+        val key = reports.toString()
+        if (key == publishedReportsKey) return
+        publishedReportsKey = key
+        container.removeAllViews()
+        if (reports.length() == 0) {
+            UiUtils.empty(activity.layoutInflater, container, "Chưa có báo cáo công bố", "Báo cáo xuất hiện sau khi đơn vị công bố.")
+        }
+        for (index in 0 until reports.length()) renderPublishedCard(container, reports.getJSONObject(index))
     }
 
     private fun renderPublishedCard(parent: LinearLayout, report: JSONObject) {

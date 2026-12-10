@@ -410,6 +410,7 @@ class DemoStore(context: Context) : ScreenData() {
 
 /** Data used to render the XML screens. A connected snapshot lives only in memory. */
 open class ScreenData {
+    internal var snapshotKey: List<List<String>> = emptyList()
     val campaigns = mutableListOf<DemoStore.Campaign>()
     val closedCampaignMetadata = mutableMapOf<String, DemoStore.Campaign>()
     val registrations = mutableListOf<DemoStore.Registration>()

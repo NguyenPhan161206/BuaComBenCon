@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
@@ -39,6 +41,7 @@ import java.io.IOException
 /** Loads XML layouts and orchestrates the MVC controllers and navigation. */
 open class MainActivity : Activity() {
     private companion object {
+        const val AUTO_REFRESH_INTERVAL_MS = 5_000L
         const val SCAN_REQUEST = 81
         const val SCANNER_ACTIVITY = "vn.edu.buacombencon.ui.volunteer.TicketScannerActivity"
     }
@@ -87,6 +90,15 @@ open class MainActivity : Activity() {
         CampaignReportController(this, actions) { switchTab(2) }
     }
     private var remoteLoaded = false
+    private var refreshActive = false
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private val autoRefresh = object : Runnable {
+        override fun run() {
+            if (!refreshActive) return
+            pollRemote()
+            refreshHandler.postDelayed(this, AUTO_REFRESH_INTERVAL_MS)
+        }
+    }
     private val notificationInbox by lazy {
         NotificationInbox(this, actions, content, ::render) { snapshot, registration ->
             setSnapshot(snapshot)
@@ -693,6 +705,40 @@ open class MainActivity : Activity() {
             setSnapshot(snapshot)
             render()
         }
+    }
+
+    private fun canPollRemote(): Boolean =
+        refreshActive && hasWindowFocus() && currentFocus !is EditText &&
+            (screen == "tab" || screen in setOf("detail", "manage", "ticket"))
+
+    private fun pollRemote() {
+        val remote = RepositoryProvider.remote ?: return
+        if (!canPollRemote()) return
+        if (remoteLoaded && screen == "tab" && tab == 2 && (role == 0 || role == 3)) {
+            donorController.pollPublishedReports()
+            return
+        }
+        actions.poll(remote::snapshot) { snapshot ->
+            if (!canPollRemote() || (remoteLoaded && snapshot.snapshotKey == data.snapshotKey)) return@poll
+            val currentScroll = scroll.scrollY
+            capture()
+            role = remote.role.index
+            setSnapshot(snapshot)
+            render()
+            scroll.post { scroll.scrollTo(0, currentScroll) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshActive = true
+        refreshHandler.postDelayed(autoRefresh, AUTO_REFRESH_INTERVAL_MS)
+    }
+
+    override fun onPause() {
+        refreshActive = false
+        refreshHandler.removeCallbacks(autoRefresh)
+        super.onPause()
     }
 
     override fun onDestroy() {
