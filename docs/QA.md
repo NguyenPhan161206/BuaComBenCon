@@ -1,5 +1,15 @@
 # Kiểm tra dự án giao diện
 
+## Kiểm thử công bố lại báo cáo trên Supabase Cloud
+
+Ngày 15/12/2026, kiểm thử đợt giả `QA Nhan suat BB2662` trên máy ảo Android API 37 với APK debug từ `main` tại `c982917`. Ca này kiểm tra sửa ghi chú công khai sau chốt theo [CT-07](DEV/CT-07_DIEU_CHINH_SAU_CHOT.md).
+
+| Bước | Kết quả |
+| --- | --- |
+| Điều phối viên sửa ghi chú công khai | Supabase lưu bản chốt phiên bản 2 và giữ nguyên chỉ số của phiên bản 1. Cả hai bản đều ghi 1 suất đã trao. |
+| Trước khi công bố lại | Phiên bản đang công bố vẫn là 1. Gia đình QA và Nhà hảo tâm QA đều thấy bản 1 trong **Kết quả**, với 1 suất đã trao. |
+| Sau khi công bố lại | Cả hai tài khoản đều thấy phiên bản 2, ghi chú mới và 1 suất đã trao trong **Kết quả**. |
+
 ## Kiểm thử CT-04 đến CT-07 trên nhánh `tai-ct01-ct03`
 
 Ngày 09/12/2026, Gradle build APK debug và Android Lint chạy thành công. Lint báo 0 lỗi và 437 cảnh báo. Bản SDK thô và 50 ca hồi quy JVM chạy đạt. Bộ giải mã độc lập đọc được QR `BC0013` do app sinh.
