@@ -12,6 +12,12 @@
     <string name="connection_password">Mật khẩu</string>
     <string name="allocate_campaign_action">Phân bổ lần đầu</string>
     <string name="reallocate_campaign_action">Cấp lại một suất</string>
+    <string name="assign_volunteer_action">Phân công tình nguyện viên</string>
+    <string name="assign_volunteer_empty">Chưa có tài khoản tình nguyện viên.</string>
+    <string name="assign_volunteer_confirm">Phân công %1$s vào đợt %2$s?</string>
+    <string name="assign_volunteer_confirm_action">Phân công</string>
+    <string name="assign_volunteer_cancel">Hủy</string>
+    <string name="assign_volunteer_success">Đã phân công %1$s.</string>
     <string name="complete_registration_action">Ghi nhận đủ thông tin</string>
     <string name="incomplete_registration">Hồ sơ tiếp nhận, còn cần bổ sung</string>
     <string name="connection_sign_up">Tạo tài khoản người chăm sóc</string>

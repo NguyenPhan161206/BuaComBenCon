@@ -140,6 +140,11 @@
         style="@style/UiSecondaryButton" android:id="@+id/edit_schedule_action"
         android:text="Sửa lịch và điểm phát" android:visibility="gone" />
     <vn.edu.buacombencon.UiButton
+        style="@style/UiSecondaryButton"
+        android:id="@+id/assign_volunteer_action"
+        android:text="@string/assign_volunteer_action"
+        android:visibility="gone" />
+    <vn.edu.buacombencon.UiButton
         style="@style/UiSecondaryButton" android:id="@+id/find_appointment_action"
         android:text="Tra hồ sơ tại bàn" android:visibility="gone" />
     <vn.edu.buacombencon.UiButton

@@ -95,6 +95,8 @@ internal class CoordinatorController(
         UiUtils.click(page, R.id.assisted_action) { onNavigate("assisted") }
         UiUtils.visible(page, R.id.edit_schedule_action, actions.connected && !campaign.archived && !campaign.allocated)
         UiUtils.click(page, R.id.edit_schedule_action) { onNavigate("schedule") }
+        UiUtils.visible(page, R.id.assign_volunteer_action, actions.connected && !campaign.archived && !campaign.closed)
+        UiUtils.click(page, R.id.assign_volunteer_action) { assignVolunteer(campaign) }
         UiUtils.visible(page, R.id.find_appointment_action, actions.connected)
         UiUtils.click(page, R.id.find_appointment_action) { findAppointment(campaign.id) }
         UiUtils.text(
@@ -209,6 +211,35 @@ internal class CoordinatorController(
             )
         }
         CommitmentReviewSection.render(activity, store, actions, content, campaign, onRenderRequest)
+    }
+
+    private fun assignVolunteer(campaign: DemoStore.Campaign) {
+        val remote = RepositoryProvider.remote ?: return
+        actions.run(remote::volunteerChoices) { choices ->
+            if (choices.isEmpty()) {
+                UiUtils.info(activity, activity.getString(R.string.assign_volunteer_action),
+                    activity.getString(R.string.assign_volunteer_empty))
+                return@run
+            }
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.assign_volunteer_action)
+                .setItems(choices.map { it.name }.toTypedArray()) { _, index ->
+                    val volunteer = choices[index]
+                    AlertDialog.Builder(activity)
+                        .setTitle(R.string.assign_volunteer_action)
+                        .setMessage(activity.getString(R.string.assign_volunteer_confirm, volunteer.name, campaign.title))
+                        .setNegativeButton(R.string.assign_volunteer_cancel, null)
+                        .setPositiveButton(R.string.assign_volunteer_confirm_action) { _, _ ->
+                            actions.action("assign_campaign_volunteer",
+                                "p_campaign_id" to campaign.id, "p_volunteer_id" to volunteer.id) {
+                                UiUtils.toast(activity, activity.getString(R.string.assign_volunteer_success, volunteer.name))
+                            }
+                        }
+                        .show()
+                }
+                .setNegativeButton(R.string.assign_volunteer_cancel, null)
+                .show()
+        }
     }
 
     private fun findAppointment(campaignId: String) {
